@@ -21,7 +21,7 @@ ubuntu_to_install=(
     python3-pip
     libc6
     golang-go
-    python3.12-venv
+    python3-venv
 )
 
 macos_to_install=(
@@ -34,7 +34,7 @@ macos_to_install=(
 install_package general_to_install ubuntu_to_install macos_to_install
 
 echo "Setting up Python virtual environment..."
-python3 -m venv ~/.venv --clear
+python3 -m venv ~/.venv
 echo "Python virtual environment set up"
 
 echo "Installing fzf..."
@@ -46,5 +46,5 @@ curl -fsSL https://deno.land/install.sh | sh
 echo "deno installed"
 
 echo "Installing Cargo..."
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
 echo "Cargo installed"

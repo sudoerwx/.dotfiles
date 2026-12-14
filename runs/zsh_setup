@@ -17,5 +17,8 @@ echo "General packages installed."
 
 echo "Installing Oh My Zsh ..."
 sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
-chsh -s $(which zsh)
+zsh_path=$(command -v zsh)
+if [[ "${SHELL:-}" != "$zsh_path" ]]; then
+    chsh -s "$zsh_path"
+fi
 echo "Oh My Zsh installed."

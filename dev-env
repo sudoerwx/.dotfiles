@@ -47,8 +47,22 @@ copy_dir() {
     execute mkdir -p "$to"
 
     for dir in $dirs; do
+        local_nvim_files=""
+        if [[ "$dir" == "./nvim" && "$dry" -eq 0 && -d "$to/$dir" ]]; then
+            local_nvim_files=$(mktemp -d)
+            for local_file in lazy-lock.json lua/core/localnvimvariables.lua; do
+                if [[ -f "$to/$dir/$local_file" ]]; then
+                    mkdir -p "$local_nvim_files/$(dirname "$local_file")"
+                    cp -p "$to/$dir/$local_file" "$local_nvim_files/$local_file"
+                fi
+            done
+        fi
         execute rm -rf "$to"/"$dir"
         execute cp -r "$dir" "$to"/"$dir"
+        if [[ -n "$local_nvim_files" ]]; then
+            execute cp -r "$local_nvim_files/." "$to/$dir/"
+            execute rm -rf "$local_nvim_files"
+        fi
     done
     popd > /dev/null || exit
 }

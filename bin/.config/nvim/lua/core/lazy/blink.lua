@@ -6,9 +6,9 @@ return { {
         'rafamadriz/friendly-snippets',
     },
     build = function()
-        -- build the fuzzy matcher, wait up to 60 seconds
+        -- Wait for the native build before loading the matcher.
         -- you can use `gb` in `:Lazy` to rebuild the plugin as needed
-        require('blink.cmp').build():wait(60000)
+        require('blink.cmp').build():pwait(300000)
     end,
 
     ---@module 'blink.cmp'

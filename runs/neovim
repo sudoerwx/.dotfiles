@@ -10,7 +10,7 @@ general_to_install=(curl cmake make unzip)
 ubuntu_to_install=(
     golang-go
     python3-pip
-    python3.12-venv
+    python3-venv
 )
 macos_to_install=(
     golang
@@ -20,7 +20,7 @@ install_package general_to_install ubuntu_to_install macos_to_install
 
 
 echo "Setting up Python virtual environment..."
-python3 -m venv ~/.venv --clear
+python3 -m venv ~/.venv
 echo "Python virtual environment set up"
 
 echo "Installing deno..."
@@ -32,7 +32,7 @@ go install github.com/junegunn/fzf@latest
 echo "fzf installed"
 
 echo "Installing Cargo..."
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
 echo "Cargo installed"
 
 echo "Installing opencode..."
@@ -42,7 +42,8 @@ echo "opencode installed"
 if [[ "$OSTYPE" == "linux-gnu"* ]]; then
     echo "Detected Linux OS."
     echo "Downloading Neovim for Linux..."
-    curl -LO https://github.com/neovim/neovim/releases/download/stable/nvim-linux-x86_64.tar.gz
+    curl -fLO https://github.com/neovim/neovim/releases/download/stable/nvim-linux-x86_64.tar.gz || exit 1
+    tar -tzf nvim-linux-x86_64.tar.gz >/dev/null || exit 1
     echo "Extracting Neovim..."
     sudo rm -rf /opt/nvim-linux-x86_64
     echo "Installing Neovim to /opt..."
@@ -53,7 +54,8 @@ if [[ "$OSTYPE" == "linux-gnu"* ]]; then
 elif [[ "$OSTYPE" == "darwin"* ]]; then
     echo "Detected macOS."
     echo "Downloading Neovim for macOS..."
-    curl -LO https://github.com/neovim/neovim/releases/download/stable/nvim-macos-x86_64.tar.gz
+    curl -fLO https://github.com/neovim/neovim/releases/download/stable/nvim-macos-x86_64.tar.gz || exit 1
+    tar -tzf nvim-macos-x86_64.tar.gz >/dev/null || exit 1
     echo "Extracting Neovim..."
     sudo rm -rf /opt/nvim-macos-x86_64
     echo "Installing Neovim to /opt..."

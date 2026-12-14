@@ -1,6 +1,6 @@
 #!/usr/bin/env zsh
 
-PATH="$HOME/bin:/usr/local/bin:/usr/local/opt/make/libexec/gnubin:$PATH"
+PATH="$HOME/.local/bin:$HOME/bin:/usr/local/bin:/usr/local/opt/make/libexec/gnubin:$PATH"
 
 # Path to your oh-my-zsh installation.
 export ZSH="$HOME/.oh-my-zsh"
@@ -68,14 +68,19 @@ fi
 if command -v pyenv 1>/dev/null 2>&1; then
   eval "$(pyenv init -)"
 fi
-export PATH=/opt/local/bin:/opt/local/sbin:$PATH
-export PYTHONPATH=/opt/local/Library/Frameworks/Python.framework/Versions/2.7/lib/python2.7/site-packages:/opt/local/lib/python2.7/site-packages:${PYTHONPATH}
+if [[ "$OSTYPE" == darwin* ]]; then
+  export PATH=/opt/local/bin:/opt/local/sbin:$PATH
+  export PYTHONPATH=/opt/local/Library/Frameworks/Python.framework/Versions/2.7/lib/python2.7/site-packages:/opt/local/lib/python2.7/site-packages:${PYTHONPATH}
+fi
 
 alias vim='nvim'
 
 export PATH="$PATH:/opt/nvim-linux-x86_64/bin"
-export PATH="$PATH:/opt/nvim-macos-x86_64/bin"
+if [[ "$OSTYPE" == darwin* ]]; then
+  export PATH="$PATH:/opt/nvim-macos-x86_64/bin"
+fi
 export PATH="$HOME/.deno/bin:$PATH"
+export PATH="$HOME/.opencode/bin:$PATH"
 export PATH="$PATH:$HOME/.local/scripts"
 export PATH="$PATH:$HOME/.cargo/bin"
 

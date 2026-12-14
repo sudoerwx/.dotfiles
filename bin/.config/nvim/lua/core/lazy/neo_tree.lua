@@ -3,7 +3,7 @@
 return {
     {
         'nvim-neo-tree/neo-tree.nvim',
-        branch = "v2.x",
+        branch = vim.fn.has("nvim-0.13") == 1 and "v3.x" or "v2.x",
         dependencies = {
             "nvim-lua/plenary.nvim",
             "MunifTanjim/nui.nvim"
