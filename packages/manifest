@@ -7,7 +7,7 @@ git|gh|gh|gh|github-cli
 python|python3 python3-pip python3-venv|python|python3 python3-pip|python python-pip
 go|golang-go|go|golang|go
 rust|rustc cargo|rust|rust cargo|rust
-java|default-jdk|openjdk|java-21-openjdk-devel|jdk-openjdk
+java|openjdk-25-jdk-headless|openjdk|java-25-openjdk-devel|jdk-openjdk
 clipboard-x11|xclip| |xclip|xclip
 clipboard-wayland|wl-clipboard| |wl-clipboard|wl-clipboard
 fonts|fontconfig| |fontconfig|fontconfig

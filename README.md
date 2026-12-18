@@ -190,6 +190,14 @@ Tree-sitter behavior.
 
 ### Java language server
 
+Run `./run --only java` to install a JDK for JDT LS, which requires Java 25
+or newer. On WSL the installer tries `openjdk-25-jdk-headless` via apt, then
+falls back to a checksum-verified Temurin JDK under `~/.local/opt` if apt fails.
+The fallback requires `curl`, `tar`, `gzip`, and `sha256sum` and links the Java
+commands into `~/.local/bin`. On macOS with
+Homebrew, use `$(brew --prefix openjdk)/libexec/openjdk.jdk/Contents/Home` as
+the JDK path in the Neovim setting below.
+
 For a 404 from Mason's JDT LS download, try `:MasonUpdate` first. If the
 registry still points to an unavailable snapshot, use the corresponding
 [Eclipse JDT LS milestone](https://download.eclipse.org/justj/?file=jdtls%2Fmilestones).

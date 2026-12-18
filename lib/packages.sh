@@ -34,6 +34,7 @@ install_packages() {
     if [[ "$PM" == brew ]] && has brew; then brew_installed="$(brew list --formula 2>/dev/null || true)"; fi
     while IFS= read -r package; do
         [[ -n "$package" ]] || continue
+        [[ "$OS" == wsl && "$PM" == apt && "$package" == openjdk-25-jdk-headless ]] && continue
         provided_cli "$package" && continue
         if [[ "$PM" == brew ]]; then
             printf '%s
@@ -44,7 +45,15 @@ install_packages() {
     log "Missing packages: ${missing[*]}"
     confirm "Install these packages with $PM?" || die "Installation cancelled"
     case "$PM" in
-        apt) privileged apt-get update; privileged apt-get install -y "${missing[@]}" ;;
+        apt)
+            if ! { privileged apt-get update && privileged apt-get install -y "${missing[@]}"; }; then
+                if [[ "$OS" == wsl && "${SELECTED[*]}" == "core java" ]]; then
+                    log "Core packages could not be installed. Continuing with Java."
+                else
+                    die "APT could not install the selected system packages."
+                fi
+            fi
+            ;;
         brew) has brew || die "Install Homebrew from your approved source, then rerun."; execute brew install "${missing[@]}" ;;
         dnf) if has dnf; then privileged dnf install -y "${missing[@]}"; else privileged yum install -y "${missing[@]}"; fi ;;
         pacman) privileged pacman -S --needed --noconfirm "${missing[@]}" ;;
@@ -103,14 +112,14 @@ sha256_verify() {
 install_release() (
     set -e
     local url="$1" asset="$2" target="$3" binary="$4" checksum_file="${5:-}"
-    local tmp expected parent
+    local tmp expected="${6:-}" parent
     parent="$(dirname "$target")"; mkdir -p "$parent"
     tmp="$(mktemp -d "$parent/.install.XXXXXX")"; trap 'rm -rf -- "$tmp"' EXIT
     curl -fL --retry 2 "$url" -o "$tmp/$asset"
     if [[ -n "$checksum_file" ]]; then
         curl -fL --retry 2 "${url%/*}/$checksum_file" -o "$tmp/SHA256"
         expected="$(awk -v a="$asset" '$2 == a || $2 == "*" a {print $1; exit}' "$tmp/SHA256")"
-    else
+    elif [[ -z "$expected" ]]; then
         # Check the digest published by GitHub's release API.
         expected="$(release_digest "$url" "$asset")"
     fi
@@ -142,6 +151,40 @@ link_executable() {
         die "Refusing to overwrite existing $target"
     fi
     ln -s "$source" "$target"
+}
+# On WSL, prefer the distro JDK and use a pinned Temurin archive if needed.
+install_wsl_java() {
+    local version
+    version="$(javac -version 2>/dev/null || true)"
+    if [[ "$version" =~ ^javac[[:space:]]([0-9]+) && ${BASH_REMATCH[1]} -ge 25 ]] && has java; then
+        log "Compatible JDK already available: $(command -v javac)"
+        return
+    fi
+
+    if ! installed openjdk-25-jdk-headless &&
+        confirm "Try installing OpenJDK 25 with apt?"; then
+        if privileged apt-get update && privileged apt-get install -y openjdk-25-jdk-headless; then
+            if (( DRY )); then log "[dry-run] use checksum-verified Temurin 25 if apt fails"; fi
+            return
+        fi
+    fi
+
+    local arch checksum
+    case "$ARCH" in
+        x86_64) arch=x64; checksum=760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0 ;;
+        arm64) arch=aarch64; checksum=c37879e0d08eeb1baa69fcbb7758cd455b7b1c0ceab1e2a136ccb1713c530984 ;;
+    esac
+    local asset="OpenJDK25U-jdk_${arch}_linux_hotspot_25.0.5.1_2.tar.gz"
+    local target="$HOME/.local/opt/temurin-25.0.5.1"
+    local url="https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/$asset"
+    if (( DRY )); then log "[dry-run] install checksum-verified Temurin from $url into $target"; return; fi
+    has curl && has tar && has gzip && has sha256sum || die "Temurin requires curl, tar, gzip, and sha256sum."
+    if [[ ! -x "$target/bin/java" || ! -x "$target/bin/javac" ]]; then
+        log "Installing Temurin 25 under $target."
+        install_release "$url" "$asset" "$target" bin/javac "" "$checksum"
+    fi
+    link_executable "$target/bin/java" java
+    link_executable "$target/bin/javac" javac
 }
 install_treesitter() {
     if has tree-sitter && tree-sitter --version | grep -Eq 'tree-sitter 0\.(2[6-9]|[3-9][0-9])\.'; then return; fi

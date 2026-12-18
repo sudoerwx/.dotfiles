@@ -98,6 +98,7 @@ log "Modules: ${SELECTED[*]}"
 log "Package plan:"; packages_for | sed 's/^/  /'
 confirm "Proceed with this plan?" || exit 0
 install_packages
+if [[ "$OS" == wsl && "$PM" == apt ]] && contains java "${SELECTED[@]}"; then install_wsl_java; fi
 if contains node "${SELECTED[@]}"; then install_node; fi
 if contains neovim "${SELECTED[@]}"; then install_treesitter; install_nvim; fi
 if contains codex "${SELECTED[@]}"; then
