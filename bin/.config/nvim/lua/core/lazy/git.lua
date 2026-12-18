@@ -47,6 +47,13 @@ return {
     {
         "sindrets/diffview.nvim", dependencies = "nvim-lua/plenary.nvim",
         cmd = { "DiffviewOpen", "DiffviewClose", "DiffviewFileHistory" },
+        opts = {
+            hooks = {
+                diff_buf_win_enter = function(_, win)
+                    vim.wo[win].wrap = true
+                end,
+            },
+        },
         keys = {
             { "<leader>gd", "<cmd>DiffviewOpen<cr>", desc = "Review working-tree diff" },
             { "<leader>gh", "<cmd>DiffviewFileHistory %<cr>", desc = "File history" },

@@ -15,8 +15,22 @@ autocmd("TextYankPost", {
 })
 autocmd("FileType", {
     group = group,
-    pattern = { "markdown", "gitcommit", "codecompanion", "octo" },
+    pattern = { "markdown", "gitcommit", "diff", "codecompanion", "octo" },
     callback = function() vim.opt_local.wrap = true end,
+})
+-- Apply after diffthis sets its window options.
+autocmd("OptionSet", {
+    group = group,
+    pattern = "diff",
+    callback = function()
+        local win = vim.api.nvim_get_current_win()
+        if not vim.wo[win].diff then return end
+        vim.schedule(function()
+            if vim.api.nvim_win_is_valid(win) and vim.wo[win].diff then
+                vim.wo[win].wrap = true
+            end
+        end)
+    end,
 })
 autocmd({ "FocusGained", "BufEnter" }, {
     group = group,
