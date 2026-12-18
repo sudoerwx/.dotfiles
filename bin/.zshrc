@@ -24,11 +24,13 @@ private="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/secrets.zsh"
 [[ ! -r "$private" ]] || source "$private"
 unset private
 
+dotfiles_zsh_plugins="${XDG_DATA_HOME:-$HOME/.local/share}/dotfiles/zsh"
+
 # Load ForGit before compinit so its Git subcommand can register completions.
 for forgit_dir in "${XDG_DATA_HOME:-$HOME/.local/share}/forgit" \
     "${HOMEBREW_PREFIX:-/usr/local}/share/forgit" \
     /usr/share/zsh/plugins/forgit /usr/share/forgit \
-    "$HOME/.antigen/bundles/wfxr/forgit-main"; do
+    "$HOME/.antigen/bundles/wfxr/forgit-main" "$dotfiles_zsh_plugins/forgit"; do
     [[ -r "$forgit_dir/forgit.plugin.zsh" ]] || continue
     [[ ! -x "$forgit_dir/bin/git-forgit" ]] || path=("$forgit_dir/bin" $path)
     [[ ! -r "$forgit_dir/completions/_git-forgit" ]] || fpath=("$forgit_dir/completions" $fpath)
@@ -49,7 +51,7 @@ export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
 [[ ! -r "$NVM_DIR/nvm.sh" ]] || source "$NVM_DIR/nvm.sh"
 [[ ! -r "$NVM_DIR/bash_completion" ]] || source "$NVM_DIR/bash_completion"
 
-for omz_dir in "${ZSH:-$HOME/.oh-my-zsh}" "$HOME/.antigen/bundles/robbyrussell/oh-my-zsh"; do
+for omz_dir in "${ZSH:-$HOME/.oh-my-zsh}" "$HOME/.antigen/bundles/robbyrussell/oh-my-zsh" "$dotfiles_zsh_plugins/ohmyzsh"; do
     [[ -r "$omz_dir/plugins/git/git.plugin.zsh" ]] || continue
     autoload -Uz add-zsh-hook
     for omz_lib in async_prompt clipboard git; do
@@ -76,10 +78,10 @@ PROMPT='%F{cyan}%~%f %F{green}❯%f '
 # Render these sections directly so the prompt does not depend on worker results.
 : "${SPACESHIP_GIT_ASYNC:=false}"
 : "${SPACESHIP_NODE_ASYNC:=false}"
-for spaceship in /opt/homebrew/share/spaceship-prompt/spaceship.zsh /usr/local/share/spaceship-prompt/spaceship.zsh "$HOME/.antigen/bundles/spaceship-prompt/spaceship-prompt/spaceship.zsh"; do
+for spaceship in /opt/homebrew/share/spaceship-prompt/spaceship.zsh /usr/local/share/spaceship-prompt/spaceship.zsh "$HOME/.antigen/bundles/spaceship-prompt/spaceship-prompt/spaceship.zsh" "$dotfiles_zsh_plugins/spaceship-prompt/spaceship.zsh"; do
     if [[ -r "$spaceship" ]]; then source "$spaceship"; break; fi
 done
-unset spaceship
+unset spaceship dotfiles_zsh_plugins
 for plugin_root in /opt/homebrew/share /usr/local/share /usr/share /usr/share/zsh/plugins "$HOME/.antigen/bundles/zsh-users"; do
     file="$plugin_root/zsh-autosuggestions/zsh-autosuggestions.zsh"
     if [[ -r "$file" ]]; then source "$file"; break; fi

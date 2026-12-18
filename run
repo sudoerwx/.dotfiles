@@ -99,6 +99,7 @@ log "Modules: ${SELECTED[*]}"
 log "Package plan:"; packages_for | sed 's/^/  /'
 confirm "Proceed with this plan?" || exit 0
 install_packages
+if contains zsh "${SELECTED[@]}"; then install_zsh_plugins; fi
 if contains tmux "${SELECTED[@]}"; then install_tmux_meter; fi
 if [[ "$OS" == wsl && "$PM" == apt ]] && contains java "${SELECTED[@]}"; then install_wsl_java; fi
 if contains node "${SELECTED[@]}"; then install_node; fi

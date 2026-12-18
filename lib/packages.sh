@@ -112,7 +112,7 @@ sha256_verify() {
 install_release() (
     set -e
     local url="$1" asset="$2" target="$3" binary="$4" checksum_file="${5:-}"
-    local tmp expected="${6:-}" parent
+    local tmp expected="${6:-}" validation="${7:-executable}" parent
     parent="$(dirname "$target")"; mkdir -p "$parent"
     tmp="$(mktemp -d "$parent/.install.XXXXXX")"; trap 'rm -rf -- "$tmp"' EXIT
     curl -fL --retry 2 "$url" -o "$tmp/$asset"
@@ -126,7 +126,11 @@ install_release() (
     sha256_verify "$tmp/$asset" "$expected"
     mkdir "$tmp/content"
     tar -xzf "$tmp/$asset" --strip-components=1 -C "$tmp/content"
-    [[ -x "$tmp/content/$binary" ]] || die "Release did not contain $binary"
+    if [[ "$validation" == readable ]]; then
+        [[ -f "$tmp/content/$binary" && -r "$tmp/content/$binary" ]] || die "Release did not contain $binary"
+    else
+        [[ -x "$tmp/content/$binary" ]] || die "Release did not contain $binary"
+    fi
     [[ ! -e "$target" ]] || die "Incomplete existing installation at $target; move it aside first."
     mv "$tmp/content" "$target"
 )
@@ -186,6 +190,27 @@ install_wsl_java() {
     link_executable "$target/bin/java" java
     link_executable "$target/bin/javac" javac
 }
+install_zsh_plugin() {
+    local repo="$1" revision="$2" checksum="$3" entrypoint="$4"
+    local target="${XDG_DATA_HOME:-$HOME/.local/share}/dotfiles/zsh/${repo##*/}"
+    local url="https://codeload.github.com/$repo/tar.gz/$revision"
+    [[ ! -r "$target/$entrypoint" ]] || return 0
+    if (( DRY )); then
+        log "[dry-run] download and verify $url, install $target"
+        return
+    fi
+    install_release "$url" "${repo##*/}.tar.gz" "$target" "$entrypoint" "" "$checksum" readable
+}
+
+install_zsh_plugins() {
+    install_zsh_plugin ohmyzsh/ohmyzsh 43e880ba45d2785ed0dda3dcaf7b5cd610eb3063 \
+        d46468e8f40aec072694f9d66806e0fe7ddada57be6046819862a7f22545e1f9 plugins/git/git.plugin.zsh
+    install_zsh_plugin spaceship-prompt/spaceship-prompt 0acfcd2513025ee33a4ae071df163503ff112b11 \
+        cad07cf4605b276083c60bdfd5c2c4902f9bc796bc8bfeef76fad8121365cdee spaceship.zsh
+    install_zsh_plugin wfxr/forgit eae60c13733721ebaf704b381d1dfcea5282c79e \
+        48d43898e7dfb713e45464e8faf84e70be95d998dc7682d54dffef3db0777ea6 forgit.plugin.zsh
+}
+
 install_tmux_meter() (
     set -e
     has tmux-mem-cpu-load && return 0

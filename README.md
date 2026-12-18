@@ -211,6 +211,15 @@ If the server needs a different Java runtime from your projects, set it in
 vim.lsp.config("jdtls", { cmd_env = { JAVA_HOME = "/path/to/jdk" } })
 ```
 
+## Shell plugins
+
+On a fresh machine, `./run --only zsh,tmux` installs the shell plugins and
+the tmux CPU and memory meter. Apply the config with
+`./dev-env --only zsh,tmux`. The zsh installer provisions checksum-verified
+copies of Spaceship, ForGit, and Oh My Zsh for the Git, npm, pip, Bundler, and
+command-not-found plugins. Autosuggestions and syntax highlighting come from the
+system package manager. Existing plugin installs take precedence.
+
 ## Private files and identity
 
 The files below are deliberately **not copied from the repository**:
