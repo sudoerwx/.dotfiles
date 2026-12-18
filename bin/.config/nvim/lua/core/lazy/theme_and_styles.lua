@@ -20,8 +20,14 @@ return {
             require("kanagawa").setup(opts)
         end,
     },
-    "sainnhe/gruvbox-material",
-    "shaunsingh/nord.nvim",
+    {
+        "sainnhe/gruvbox-material",
+        init = function() vim.g.gruvbox_material_transparent_background = 2 end,
+    },
+    {
+        "shaunsingh/nord.nvim",
+        init = function() vim.g.nord_disable_background = true end,
+    },
     {
         "AlexvZyl/nordic.nvim",
         opts = {
@@ -54,7 +60,48 @@ return {
 
     -- ── Editor styling ────────────────────────────────────────────────────
     "HiPhish/rainbow-delimiters.nvim",
-    { "norcalli/nvim-colorizer.lua", main = "colorizer", opts = { "*" } },
-    { "folke/todo-comments.nvim", dependencies = "nvim-lua/plenary.nvim", opts = {} },
-    { "lukas-reineke/indent-blankline.nvim", main = "ibl", opts = {} },
+    {
+        "norcalli/nvim-colorizer.lua",
+        config = function() require("colorizer").setup({ "*" }, { css = true }) end,
+    },
+    {
+        "folke/todo-comments.nvim", dependencies = "nvim-lua/plenary.nvim",
+        opts = {
+            colors = {
+                default = { "#A387D8", "Identifier", "#7C3AED" },
+                error = { "#DB4B4B", "DiagnosticError", "ErrorMsg", "#DC2626" },
+                hint = { "#12B981", "DiagnosticHint", "#10B981" },
+                info = { "#0EB9D7", "DiagnosticInfo", "#2563EB" },
+                warning = { "#E0AF68", "DiagnosticWarning", "WarningMsg", "#FBBF24" },
+            },
+            keywords = {
+                FIX = { alt = { "fixme", "bug", "fixit", "issue" } },
+                HACK = { alt = { "hack" } },
+                NOTE = { alt = { "note", "info" } },
+                PERF = { alt = { "perf", "optim", "performance", "optimize" } },
+                TODO = { alt = { "todo" } },
+                WARN = { alt = { "warn", "warning", "xxx" } },
+            },
+        },
+    },
+    {
+        "lukas-reineke/indent-blankline.nvim", main = "ibl",
+        config = function()
+            local palette = {
+                { "RainbowRed", "#E06C75" }, { "RainbowYellow", "#E5C07B" }, { "RainbowBlue", "#61AFEF" },
+                { "RainbowOrange", "#D19A66" }, { "RainbowGreen", "#98C379" },
+                { "RainbowViolet", "#C678DD" }, { "RainbowCyan", "#56B6C2" },
+            }
+            local groups = vim.tbl_map(function(color) return color[1] end, palette)
+            local hooks = require("ibl.hooks")
+            hooks.register(hooks.type.HIGHLIGHT_SETUP, function()
+                for _, color in ipairs(palette) do
+                    vim.api.nvim_set_hl(0, color[1], { fg = color[2] })
+                end
+            end)
+            vim.g.rainbow_delimiters = { highlight = groups }
+            require("ibl").setup({ scope = { highlight = groups } })
+            hooks.register(hooks.type.SCOPE_HIGHLIGHT, hooks.builtin.scope_highlight_from_extmark)
+        end,
+    },
 }

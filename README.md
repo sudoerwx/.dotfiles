@@ -111,7 +111,10 @@ features, not additional plugin dependencies. Oil and the tree remain available.
 ### Git and PR review
 
 Normal Git CLI workflow is unchanged. Space gb opens Fugitive blame; Space gt
-opens the time machine; Space gn opens Neogit; Space gd opens Diffview;
+opens the Agitator time machine. Use Ctrl-p / Ctrl-n to step between versions
+and q to close it. If the file is outside the current Git worktree or has a
+path Agitator cannot handle, Space gt opens Diffview file history.
+Space gn opens Neogit; Space gd opens Diffview;
 Space gD prompts for a revision/range (e.g. `origin/main...HEAD`).
 Space gh opens file history and [h / ]h navigate Git hunks. Space gP previews
 a hunk, Space gs stages it, Space gB shows the line blame, and Space gg opens
@@ -176,6 +179,14 @@ expression at the cursor or selection, and Space vt terminates the session.
 - **Run tests.** Space tr runs the nearest test, ts runs the file, ta runs the
   project, td debugs the nearest test, tv opens the summary, and to opens test
   output. Neotest adapters are selected with the web, Python and Go components.
+
+### Large files
+
+Neovim keeps syntax highlighting and LSP in large files. It skips automatic
+Tree-sitter highlighting, folding, and indentation for files of at least 1 MiB,
+buffers with at least 20,000 lines, or files whose first line has at least
+16,000 bytes. Run `:LargeFileFull` in an affected buffer to enable its regular
+Tree-sitter behavior.
 
 ### Java language server
 

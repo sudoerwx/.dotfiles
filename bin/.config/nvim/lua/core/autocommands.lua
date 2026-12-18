@@ -11,7 +11,7 @@ autocmd("CmdUndefined", {
 -- Copy feedback and readable prose without wrapping code globally.
 autocmd("TextYankPost", {
     group = group,
-    callback = function() vim.hl.on_yank({ timeout = 300 }) end,
+    callback = function() vim.hl.on_yank({ higroup = "HighlightedyankRegion", timeout = 700 }) end,
 })
 autocmd("FileType", {
     group = group,

@@ -28,7 +28,30 @@ end
 return {
     {
         "mfussenegger/nvim-dap",
+        keys = {
+            { "<F8>", desc = "Debug: continue/start" },
+            { "<F10>", desc = "Debug: step over" },
+            { "<F11>", desc = "Debug: step into" },
+            { "<F12>", desc = "Debug: step out" },
+            { "<leader>b", desc = "Debug: breakpoint" },
+            { "<leader>B", desc = "Debug: conditional breakpoint" },
+            { "<leader>vt", desc = "Debug: terminate" },
+            { "<leader>vr", desc = "Debug: REPL" },
+        },
+        cmd = {
+            "DapSetLogLevel", "DapShowLog", "DapContinue", "DapToggleBreakpoint",
+            "DapClearBreakpoints", "DapToggleRepl", "DapStepOver", "DapStepInto",
+            "DapStepOut", "DapPause", "DapTerminate", "DapDisconnect", "DapRestartFrame", "DapNew", "DapEval",
+        },
+        event = {
+            { event = "BufNewFile", pattern = "*/.vscode/launch.json" },
+            { event = "BufReadCmd", pattern = { "dap-eval://*", "dap-src://*" } },
+        },
         config = function()
+            -- Set up installed adapters and UI listeners before the first session.
+            if package.loaded["lazy"] then
+                require("lazy").load({ plugins = { "mason-nvim-dap.nvim", "nvim-dap-ui" } })
+            end
             local dap = require("dap")
             local function map(key, fn, desc) vim.keymap.set("n", key, fn, { desc = "Debug: " .. desc }) end
             map("<F8>", dap.continue, "continue/start")
@@ -43,6 +66,10 @@ return {
     },
     {
         "rcarriga/nvim-dap-ui",
+        keys = {
+            { "<leader>vu", desc = "Debug: toggle UI" },
+            { "<leader>ve", mode = { "n", "x" }, desc = "Debug: evaluate" },
+        },
         dependencies = { "mfussenegger/nvim-dap", "nvim-neotest/nvim-nio" },
         config = function()
             local dap, ui = require("dap"), require("dapui")
@@ -56,6 +83,7 @@ return {
     },
     {
         "jay-babu/mason-nvim-dap.nvim",
+        cmd = { "DapInstall", "DapUninstall" },
         dependencies = { "mason-org/mason.nvim", "mfussenegger/nvim-dap" },
         config = function()
             local dap = require("dap")

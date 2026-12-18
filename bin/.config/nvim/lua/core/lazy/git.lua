@@ -1,4 +1,21 @@
 local profile = require("core.profile")
+
+local function time_machine()
+    local file = vim.api.nvim_buf_get_name(0)
+    local root = vim.fs.root(0, ".git")
+    if not root or file == "" or vim.bo.buftype ~= "" then
+        vim.notify("Open a file in a Git worktree to use the time machine.", vim.log.levels.WARN)
+        return
+    end
+    local cwd = vim.uv.fs_realpath(vim.fn.getcwd()) or vim.fn.getcwd()
+    local path = vim.fs.relpath(cwd, vim.uv.fs_realpath(file) or file)
+    -- Agitator resolves Git history relative to cwd and expects a plain path.
+    if vim.fs.root(cwd, ".git") == root and path and path:match("^[%w%._%-%/]+$") then
+        require("agitator").git_time_machine()
+    else
+        vim.cmd.DiffviewFileHistory(vim.fn.fnameescape(file))
+    end
+end
 return {
     -- Daily CLI Git remains the source of truth; these are editor conveniences.
     {
@@ -23,7 +40,7 @@ return {
         { "<leader>gg", "<cmd>Git<cr>", desc = "Git status" },
     } },
     { "emmanueltouzery/agitator.nvim", keys = {
-        { "<leader>gt", function() require("agitator").git_time_machine() end, desc = "Git time machine" },
+        { "<leader>gt", time_machine, desc = "Git time machine" },
     } },
     { "NeogitOrg/neogit", dependencies = { "nvim-lua/plenary.nvim", "nvim-telescope/telescope.nvim" },
         opts = {}, keys = { { "<leader>gn", "<cmd>Neogit<cr>", desc = "Neogit" } } },
