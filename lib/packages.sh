@@ -62,45 +62,56 @@ install_packages() {
 
 # Official prebuilt archives; no curl | shell, no sudo, no replacing live files
 # before verifying the archive and checking the resulting executable.
-NVIM_VERSION=0.13.0
-NODE_VERSION=24.11.0
-TS_VERSION=0.27.2
-CODEX_VERSION=0.162.1
+latest_tag() {
+    curl -fsSL --retry 2 "https://api.github.com/repos/$1/releases/latest" |
+        python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])'
+}
+
+# Refresh only user-local executables owned by this installer.
+keep_compatible() {
+    (( ! UPDATE )) || [[ "$(command -v "$1")" != "$LOCAL_BIN/$1" ]]
+}
+
 install_nvim() {
-    if has nvim && nvim --version | sed -n "1p" | grep -Eq '^NVIM v0\.13\.[0-9]+'; then
+    if has nvim && nvim --version | sed -n '1p' | grep -Eq '^NVIM v(0\.(1[3-9]|[2-9][0-9])|[1-9][0-9]*\.[0-9]+)\.[0-9]+' &&
+        keep_compatible nvim; then
         log "Compatible Neovim already available: $(command -v nvim)"
         return
     fi
-    local platform=linux
+    local platform=linux tag
     [[ "$OS" == macos ]] && platform=macos
     local asset="nvim-$platform-$ARCH.tar.gz"
-    local target="$HOME/.local/opt/nvim-$NVIM_VERSION"
-    local url="https://github.com/neovim/neovim/releases/download/v$NVIM_VERSION/$asset"
-    if (( DRY )); then log "[dry-run] download $url, verify SHA256 from release, install $target"; return; fi
-    [[ -x "$target/bin/nvim" ]] || install_release "$url" "$asset" "$target" "bin/nvim"
+    if (( DRY )); then log "[dry-run] resolve latest stable Neovim, verify SHA256, install $asset"; return; fi
+    tag="$(latest_tag neovim/neovim)"
+    [[ "$tag" =~ ^v(0\.(1[3-9]|[2-9][0-9])|[1-9][0-9]*\.[0-9]+)\.[0-9]+$ ]] ||
+        die "Neovim release $tag is below the supported version or is not stable."
+    local target="$HOME/.local/opt/nvim-${tag#v}"
+    local url="https://github.com/neovim/neovim/releases/download/$tag/$asset"
+    [[ -x "$target/bin/nvim" ]] || install_release "$url" "$asset" "$target" bin/nvim
     link_executable "$target/bin/nvim" nvim
 }
-# When upstream offers a package-manager binary at an acceptable version, use
-# it. Otherwise install the Node distribution in a private versioned prefix.
+
 install_node() {
-    if has node && has npm && [[ "$(node -p 'process.versions.node.split(".")[0]')" -ge 22 ]]; then
+    if has node && has npm && [[ "$(node -p 'process.versions.node.split(".")[0]')" -ge 22 ]] && keep_compatible node; then
         log "Compatible Node.js already available: $(command -v node)"
         return
     fi
-    local platform=linux
+    local platform=linux version
     [[ "$OS" == macos ]] && platform=darwin
-    local asset="node-v$NODE_VERSION-$platform-$NODE_ARCH.tar.gz"
-    local target="$HOME/.local/opt/node-$NODE_VERSION"
-    local url="https://nodejs.org/dist/v$NODE_VERSION/$asset"
-    if (( DRY )); then log "[dry-run] download $url, verify SHASUMS256.txt, install $target"; return; fi
-    if [[ ! -x "$target/bin/node" ]]; then install_release "$url" "$asset" "$target" "bin/node" SHASUMS256.txt; fi
+    if (( DRY )); then log "[dry-run] resolve latest Node.js 24 LTS patch and verify SHASUMS256.txt"; return; fi
+    version="$(curl -fsSL --retry 2 https://nodejs.org/dist/index.json |
+        python3 -c 'import json,sys; print(next(x["version"] for x in json.load(sys.stdin) if x["lts"] and x["version"].startswith("v24.")))')"
+    local asset="node-$version-$platform-$NODE_ARCH.tar.gz"
+    local target="$HOME/.local/opt/node-${version#v}"
+    local url="https://nodejs.org/dist/$version/$asset"
+    [[ -x "$target/bin/node" ]] || install_release "$url" "$asset" "$target" bin/node SHASUMS256.txt
     for executable in node npm npx; do link_executable "$target/bin/$executable" "$executable"; done
 }
 release_digest() {
     local url="$1" asset="$2" repo tag
     repo="${url#https://github.com/}"; repo="${repo%%/releases/*}"
     tag="${url#*/download/}"; tag="${tag%%/*}"
-    curl -fsSL "https://api.github.com/repos/$repo/releases/tags/$tag" |
+    curl -fsSL --retry 2 "https://api.github.com/repos/$repo/releases/tags/${tag/+/%2B}" |
         python3 -c 'import json,sys; print(next(((x.get("digest") or "").replace("sha256:","",1) for x in json.load(sys.stdin)["assets"] if x["name"]==sys.argv[1]),""))' "$asset"
 }
 sha256_verify() {
@@ -112,25 +123,21 @@ sha256_verify() {
 install_release() (
     set -e
     local url="$1" asset="$2" target="$3" binary="$4" checksum_file="${5:-}"
-    local tmp expected="${6:-}" validation="${7:-executable}" parent
+    local tmp expected parent
     parent="$(dirname "$target")"; mkdir -p "$parent"
     tmp="$(mktemp -d "$parent/.install.XXXXXX")"; trap 'rm -rf -- "$tmp"' EXIT
     curl -fL --retry 2 "$url" -o "$tmp/$asset"
     if [[ -n "$checksum_file" ]]; then
         curl -fL --retry 2 "${url%/*}/$checksum_file" -o "$tmp/SHA256"
         expected="$(awk -v a="$asset" '$2 == a || $2 == "*" a {print $1; exit}' "$tmp/SHA256")"
-    elif [[ -z "$expected" ]]; then
+    else
         # Check the digest published by GitHub's release API.
         expected="$(release_digest "$url" "$asset")"
     fi
     sha256_verify "$tmp/$asset" "$expected"
     mkdir "$tmp/content"
     tar -xzf "$tmp/$asset" --strip-components=1 -C "$tmp/content"
-    if [[ "$validation" == readable ]]; then
-        [[ -f "$tmp/content/$binary" && -r "$tmp/content/$binary" ]] || die "Release did not contain $binary"
-    else
-        [[ -x "$tmp/content/$binary" ]] || die "Release did not contain $binary"
-    fi
+    [[ -x "$tmp/content/$binary" ]] || die "Release did not contain $binary"
     [[ ! -e "$target" ]] || die "Incomplete existing installation at $target; move it aside first."
     mv "$tmp/content" "$target"
 )
@@ -156,11 +163,11 @@ link_executable() {
     fi
     ln -s "$source" "$target"
 }
-# On WSL, prefer the distro JDK and use a pinned Temurin archive if needed.
+# On WSL, prefer the distro JDK and fall back to the current Temurin 25 release.
 install_wsl_java() {
     local version
     version="$(javac -version 2>/dev/null || true)"
-    if [[ "$version" =~ ^javac[[:space:]]([0-9]+) && ${BASH_REMATCH[1]} -ge 25 ]] && has java; then
+    if [[ "$version" =~ ^javac[[:space:]]([0-9]+) && ${BASH_REMATCH[1]} -ge 25 ]] && has java && keep_compatible javac; then
         log "Compatible JDK already available: $(command -v javac)"
         return
     fi
@@ -173,77 +180,89 @@ install_wsl_java() {
         fi
     fi
 
-    local arch checksum
-    case "$ARCH" in
-        x86_64) arch=x64; checksum=760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0 ;;
-        arm64) arch=aarch64; checksum=c37879e0d08eeb1baa69fcbb7758cd455b7b1c0ceab1e2a136ccb1713c530984 ;;
-    esac
-    local asset="OpenJDK25U-jdk_${arch}_linux_hotspot_25.0.5.1_2.tar.gz"
-    local target="$HOME/.local/opt/temurin-25.0.5.1"
-    local url="https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/$asset"
-    if (( DRY )); then log "[dry-run] install checksum-verified Temurin from $url into $target"; return; fi
-    has curl && has tar && has gzip && has sha256sum || die "Temurin requires curl, tar, gzip, and sha256sum."
+    local arch=x64 tag
+    [[ "$ARCH" != arm64 ]] || arch=aarch64
+    if (( DRY )); then log "[dry-run] resolve latest Temurin 25 and verify its release digest"; return; fi
+    tag="$(latest_tag adoptium/temurin25-binaries)"
+    [[ "$tag" =~ ^jdk-25(\.[0-9]+)*\+[0-9]+$ ]] || die "Unexpected Temurin tag: $tag"
+    local release="${tag#jdk-}"
+    local asset="OpenJDK25U-jdk_${arch}_linux_hotspot_${release/+/_}.tar.gz"
+    local target="$HOME/.local/opt/temurin-$release"
+    local url="https://github.com/adoptium/temurin25-binaries/releases/download/$tag/$asset"
     if [[ ! -x "$target/bin/java" || ! -x "$target/bin/javac" ]]; then
         log "Installing Temurin 25 under $target."
-        install_release "$url" "$asset" "$target" bin/javac "" "$checksum"
+        install_release "$url" "$asset" "$target" bin/javac
     fi
     link_executable "$target/bin/java" java
     link_executable "$target/bin/javac" javac
 }
-install_zsh_plugin() {
-    local repo="$1" revision="$2" checksum="$3" entrypoint="$4"
+install_zsh_plugin() (
+    local repo="$1" entrypoint="$2" tag="" stage
+    local url="https://github.com/$repo.git"
     local target="${XDG_DATA_HOME:-$HOME/.local/share}/dotfiles/zsh/${repo##*/}"
-    local url="https://codeload.github.com/$repo/tar.gz/$revision"
-    [[ ! -r "$target/$entrypoint" ]] || return 0
-    if (( DRY )); then
-        log "[dry-run] download and verify $url, install $target"
+    if [[ -r "$target/$entrypoint" ]] && (( ! UPDATE )); then return; fi
+    if (( DRY )); then log "[dry-run] refresh $repo from ${3:-its default branch} into $target"; return; fi
+    if [[ "${3:-}" == release ]]; then tag="$(latest_tag "$repo")"; fi
+    mkdir -p "$(dirname "$target")"
+    stage="$(mktemp -d "$(dirname "$target")/.plugin.XXXXXX")"
+    trap 'rm -rf -- "$stage"' EXIT
+    if [[ -n "$tag" ]]; then
+        git clone --depth 1 --branch "$tag" "$url" "$stage/new"
+    else
+        git clone --depth 1 "$url" "$stage/new"
+    fi
+    [[ -r "$stage/new/$entrypoint" ]] || die "Missing plugin entry point: $entrypoint"
+    if [[ -d "$target/.git" ]] &&
+        [[ "$(git -C "$target" rev-parse HEAD)" == "$(git -C "$stage/new" rev-parse HEAD)" ]]; then
         return
     fi
-    install_release "$url" "${repo##*/}.tar.gz" "$target" "$entrypoint" "" "$checksum" readable
-}
+    if [[ -e "$target" || -L "$target" ]]; then
+        local backup
+        backup="$(mktemp -d "$(dirname "$target")/.previous.${repo##*/}.XXXXXX")"
+        mv "$target" "$backup/plugin"
+        log "Previous plugin saved at $backup/plugin"
+    fi
+    if ! mv "$stage/new" "$target"; then
+        if [[ -n "${backup:-}" ]]; then mv "$backup/plugin" "$target"; fi
+        die "Could not install $repo"
+    fi
+)
 
 install_zsh_plugins() {
-    install_zsh_plugin ohmyzsh/ohmyzsh 43e880ba45d2785ed0dda3dcaf7b5cd610eb3063 \
-        d46468e8f40aec072694f9d66806e0fe7ddada57be6046819862a7f22545e1f9 plugins/git/git.plugin.zsh
-    install_zsh_plugin spaceship-prompt/spaceship-prompt 0acfcd2513025ee33a4ae071df163503ff112b11 \
-        cad07cf4605b276083c60bdfd5c2c4902f9bc796bc8bfeef76fad8121365cdee spaceship.zsh
-    install_zsh_plugin wfxr/forgit eae60c13733721ebaf704b381d1dfcea5282c79e \
-        48d43898e7dfb713e45464e8faf84e70be95d998dc7682d54dffef3db0777ea6 forgit.plugin.zsh
+    install_zsh_plugin ohmyzsh/ohmyzsh plugins/git/git.plugin.zsh
+    install_zsh_plugin spaceship-prompt/spaceship-prompt spaceship.zsh release
+    install_zsh_plugin wfxr/forgit forgit.plugin.zsh release
 }
 
 install_tmux_meter() (
     set -e
-    has tmux-mem-cpu-load && return 0
-    local revision=6549a6cf2f4d33dd698a91c08c7d476b5d5ae08e
-    local checksum=c4af02614d5e73f97bd82c65af61b31c6b2ecbfa7b70ea3bada6b796557d763e
-    local url="https://codeload.github.com/thewtex/tmux-mem-cpu-load/tar.gz/$revision"
-    local stage target="$LOCAL_BIN/tmux-mem-cpu-load"
-
+    if has tmux-mem-cpu-load && keep_compatible tmux-mem-cpu-load; then return; fi
+    local stage tag target="$LOCAL_BIN/tmux-mem-cpu-load"
     if (( DRY )); then
-        log "[dry-run] download and verify $url, build with CMake, and install $target"
+        log "[dry-run] resolve latest tmux-mem-cpu-load release tag, build with CMake, and install $target"
         return
     fi
+    tag="$(latest_tag thewtex/tmux-mem-cpu-load)"
     mkdir -p "$LOCAL_BIN"
     stage="$(mktemp -d "$LOCAL_BIN/.tmux-meter.XXXXXX")"
     trap 'rm -rf -- "$stage"' EXIT
-    curl -fsSL --retry 2 "$url" -o "$stage/source.tar.gz"
-    sha256_verify "$stage/source.tar.gz" "$checksum"
-    mkdir "$stage/source"
-    tar -xzf "$stage/source.tar.gz" --strip-components=1 -C "$stage/source"
+    git clone --depth 1 --branch "$tag" https://github.com/thewtex/tmux-mem-cpu-load.git "$stage/source"
     cmake -S "$stage/source" -B "$stage/build" -DBUILD_TESTING=OFF
     cmake --build "$stage/build"
     "$stage/build/tmux-mem-cpu-load" --interval 1
-    ln "$stage/build/tmux-mem-cpu-load" "$target" || [[ -f "$target" && -x "$target" ]]
+    mv -f "$stage/build/tmux-mem-cpu-load" "$target"
 )
 
 install_treesitter() {
-    if has tree-sitter && tree-sitter --version | grep -Eq 'tree-sitter 0\.(2[6-9]|[3-9][0-9])\.'; then return; fi
+    if has tree-sitter && tree-sitter --version | grep -Eq 'tree-sitter (0\.(2[6-9]|[3-9][0-9])|[1-9][0-9]*\.[0-9]+)\.' && keep_compatible tree-sitter; then return; fi
     local platform=linux
     [[ "$OS" == macos ]] && platform=macos
     local asset="tree-sitter-$platform-$TS_ARCH.gz"
-    local url="https://github.com/tree-sitter/tree-sitter/releases/download/v$TS_VERSION/$asset"
-    local target="$HOME/.local/opt/tree-sitter-$TS_VERSION"
-    if (( DRY )); then log "[dry-run] download $url, verify SHA256, install $target"; return; fi
+    local tag
+    if (( DRY )); then log "[dry-run] resolve latest stable tree-sitter, verify SHA256, install $asset"; return; fi
+    tag="$(latest_tag tree-sitter/tree-sitter)"
+    local url="https://github.com/tree-sitter/tree-sitter/releases/download/$tag/$asset"
+    local target="$HOME/.local/opt/tree-sitter-${tag#v}"
     if [[ ! -x "$target/tree-sitter" ]]; then
         (
             set -e
@@ -265,12 +284,14 @@ install_treesitter() {
 }
 
 install_npm() {
-    local package="$1" prefix="$HOME/.local" name version package_json actual=""
+    local package="$1" binary="${2:-}" prefix="$HOME/.local" name
+    name="${package%@*}"
+    if [[ -n "$binary" ]] && has "$binary" && keep_compatible "$binary"; then
+        log "Already available: $(command -v "$binary")"
+        return
+    fi
+    if [[ -f "$prefix/lib/node_modules/$name/package.json" ]] && (( ! UPDATE )); then return; fi
     if (( DRY )); then log "[dry-run] npm install --global --prefix $prefix $package"; return; fi
     has npm || die "npm is required for $package"
-    name="${package%@*}"; version="${package##*@}"
-    [[ -n "$name" && "$name" != "$package" ]] || die "Expected an explicitly versioned npm package"
-    package_json="$prefix/lib/node_modules/$name/package.json"
-    if [[ -f "$package_json" ]]; then actual="$(node -p 'require(process.argv[1]).version' "$package_json")"; fi
-    [[ "$actual" == "$version" ]] || execute npm install --global --prefix "$prefix" "$package" --no-audit --no-fund
+    execute npm install --global --prefix "$prefix" "$package" --no-audit --no-fund
 }

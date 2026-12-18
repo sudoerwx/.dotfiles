@@ -24,7 +24,9 @@ for _, file in ipairs({ base .. "/secrets.lua", vim.fn.expand("~/localnvimvariab
         break
     end
 end
-M.ai = M.name == "personal" and M.has("codex") and "codex"
-    or M.name == "work" and M.has("copilot") and "copilot"
-    or nil
+-- The terminal shortcut can select OpenCode independently of the editor adapter.
+local preferred = M.name == "work" and { "copilot", "codex" } or { "codex", "copilot" }
+for _, adapter in ipairs(preferred) do
+    if M.has(adapter) then M.ai = adapter; break end
+end
 return M

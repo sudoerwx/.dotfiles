@@ -3,8 +3,8 @@
 A copy-based, tmux-first development environment for macOS, Linux and WSL.
 Neovim 0.13 is the installation target. The Lua configuration also avoids
 unnecessary 0.13-only APIs so an existing 0.12 installation can be used to test
-the migration. No application configuration symlinks, no universal root
-install, no automatic login, no automatic package upgrades.
+the migration. Configuration is copied with local backups. Installs run under your account where possible.
+Tool updates and sign-in are explicit.
 
 ## Quick start
 
@@ -27,7 +27,7 @@ Other useful commands:
 ```sh
 ./run --doctor
 ./run --only neovim --dry-run
-./run --only neovim                 # installs 0.13.0 if not available
+./run --only neovim                 # installs the latest stable Neovim when needed
 ./run --only go,rust,embedded       # expand existing profile
 ./dev-env --only nvim,tmux,sessionizer
 ./dev-env --rollback                # restore most recent local backup
@@ -42,40 +42,48 @@ installation must be tested on those systems. Homebrew, network/proxy policy,
 admin privileges, macOS Command Line Tools, and third-party package availability remain prerequisites.
 No package installation is attempted in a dry run.
 
-System packages use the OS package manager; Node and Neovim use compatible
-existing binaries or versioned user-local releases. Official release archive
-checksums/digests are verified; if they are unavailable installation stops.
-Node/npm and other optional runtimes are not installed merely for editing Lua.
-The optional `web-tools` group contains the old global Node tools; prefer
-project-local dependencies. Deno, OpenCode, fonts, Rust, Go, and Java are
-selectable separately. The existing Comic Code files remain untouched.
+## Tool versions and updates
+
+Fresh installs use the distribution package manager where available. The installer
+reuses compatible commands already on PATH. When it needs a private installation,
+it resolves current stable Neovim and Tree-sitter releases, the latest Node.js 24
+LTS patch, or the latest Temurin 25 fallback on WSL. It verifies official checksums
+before extracting binaries. Optional npm tools use the registry's `latest` channel.
+Spaceship, Forgit, and the tmux status meter use upstream release tags. Oh My Zsh
+uses its upstream default branch.
+
+An ordinary run fills in missing tools. Review and refresh only the modules you
+want to update:
+
+```sh
+./run --only opencode --update --dry-run
+./run --only opencode --update
+./run --only neovim,zsh,tmux --update
+```
+
+`--update` refreshes the selected user-local tools. On its own it uses your
+saved module selections. Use the original package manager
+to update an installation managed elsewhere. For a reproducible or company-managed
+setup, provision approved versions through its package manager and rerun the
+installer without `--update`. Optional global web tools are available through
+`web-tools`. Project-local tools can continue to use their project's lockfile.
 
 ## Editor bootstrap and updating
 
-After deploying, open a new shell and check `nvim --version` (0.13.0).
-Run `nvim`, then:
+After deploying, check `nvim --version` for Neovim 0.13 or later and open Neovim.
 
-- `:Lazy restore` — restore tracked plugin revisions, especially important
-  if migrating from an older installed checkout.
-- `:Lazy install` — install missing optional plugins.
-- Restart Neovim (`:restart` is native).
-- `:DotfilesParsers` — install recommended syntax parsers.
-- `:DotfilesTools` — install the selected formatters/debug adapters and the
-  Codex ACP bridge if selected.
-- `:Mason`, `:LspInstall`, `:DapInstall` remain available on demand.
+- `:Lazy restore` restores the revisions in your local lockfile. A new machine
+  seeds that file from the repository.
+- `:Lazy install` installs missing optional plugins.
+- `:DotfilesParsers` installs recommended syntax parsers.
+- `:DotfilesTools` installs the selected formatters, debuggers, and Codex ACP bridge.
 - `:checkhealth` and `:checkhealth mason` check dependencies.
 
-If older plugin code reports an error during the first startup, run
-`nvim --headless "+Lazy! restore" +qa` and restart. The repo lockfile contains
-known revisions from the previous installation plus explicit upgraded
-Telescope (v0.2.2), CodeCompanion (v20.3.0), stable Blink (v1.10.2), and
-Neo-tree v3 revisions. New integrations not in the local cache (Octo,
-blink-copilot, 99 and new optional test adapters) require one network-enabled
-install to produce their lock entries. Which-key is pinned to v3.17.0.
-Never run an indiscriminate update on a corporate machine. After testing the
-newly resolved versions, deliberately copy **only** the generated
-`lazy-lock.json` back into the repo and commit it; the repo otherwise remains
-the one-way source of truth. No credentials are in the lockfile.
+Use `:Lazy update` or select individual plugins in Lazy to update them within their
+configured release ranges or branches. Lazy stores resulting revisions in
+`stdpath("state")/dotfiles-lazy-lock.json`, so they survive `./dev-env` and require
+no repository edits. The repository lockfile is a reproducible starting point for
+fresh installs.
 
 ### Navigation
 
@@ -88,7 +96,8 @@ the one-way source of truth. No credentials are in the lockfile.
 | Space fo / fb | Telescope buffers / buffer search |
 | Space fk | Search active keymaps in Telescope |
 | Space fs / fS | LSP document / workspace symbols |
-| Alt-h/t/n/s | Dvorak Harpoon slots |
+| Space h or Alt-h outside tmux | Harpoon slot 1 (Space H replaces it) |
+| Alt-t/n/s | Harpoon slots 2–4 |
 | Space u | Native undo tree |
 | Space q | Diagnostics location list |
 | [d / ]d | Previous / next diagnostic |
@@ -135,36 +144,70 @@ With the `review` component and an authenticated approved GitHub CLI:
 5. For local agent changes, use Space ar for the working tree or Space aR
    for your branch diff.
 
-### AI
+### AI tools and presets
 
-Inside tmux, Alt+h (Esc then h) opens or returns to the current project's
-OpenCode window. On a fresh personal machine, install OpenCode with
-`./run --profile personal --only opencode` and deploy the shortcut with
-`./dev-env --only zsh,sessionizer`.
-Alt+t, Alt+n, and Alt+s echo placeholders for slots 1, 2, and 3. To replace
-a placeholder on one machine, set `TS_SESSION_COMMANDS[1]='your-command'` in
-`$XDG_CONFIG_HOME/dotfiles/sessionizer.local` (default
-`~/.config/dotfiles/sessionizer.local`). The Esc-then-letter sequences work too.
+| Preset | Installs by default | tmux Alt+h |
+| --- | --- | --- |
+| Personal | Codex and OpenCode | Codex |
+| Work | GitHub Copilot CLI | Copilot |
+| Minimal | No AI tools | Disabled |
 
+All three tools are selectable in any preset. A partial install on the current
+preset adds to its saved module selections. For example, on a work machine where
+OpenCode is approved:
 
-- **Personal**: Codex ACP for chat and inline editing; sign in using the
-  ChatGPT account. Space ac opens the Codex CLI inside Neovim; Space aC sends
-  a task while retaining the current editor buffer. The CLI session lives
-  inside Neovim; use a separate tmux window when it should survive editor exit.
-- **Work**: Copilot chat and inline editing. Authenticate with `:Copilot auth`
-  (or the currently documented Copilot sign-in command). Copilot is a
-  lower-priority Blink source. Use Ctrl-n/Ctrl-p to navigate and Tab/Ctrl-y
-  to accept a selected completion; standard completions take priority.
-- **Minimal**: AI plugins disabled.
-- **Experimental 99**: select `opencode` in the personal profile. Authenticate
-  OpenCode using an approved ChatGPT/OpenAI provider and select a model before
-  invoking 99. Space 9v applies to a selection, 9s searches in the background,
-  9m selects a model using Telescope, and 9x cancels requests. The upstream
-  plugin is beta; its API and backend may change.
+```sh
+./run --profile work --only opencode --ai-default opencode --dry-run
+./run --profile work --only opencode --ai-default opencode
+./dev-env --only tmux,opencode
+```
 
-Space at toggles chat; Space ai prompts for an inline edit; Space an opens
-actions; Space aa adds a visual selection. No API keys in the repo. Use
-`AGENTS.md` for shared instructions. Never add credentials to AI context.
+Use `./run --ai-default codex`, `copilot`, `opencode`, or `none` to change the
+shortcut without installing anything. The tool must be among the saved selections.
+The installer preserves a valid choice when rerunning the same preset and chooses
+the preset's preferred available tool on a profile switch.
+
+Inside tmux, Alt+h (or Esc then h within 350 ms) opens or returns to the
+selected tool's window at the session's project directory. Reload an existing
+server with `tmux source-file ~/.tmux.conf` after deploying the binding. Alt+t,
+Alt+n, and Alt+s remain shell shortcuts for sessionizer slots 1–3. For a private
+override, set `TS_SESSION_COMMANDS[1]='your-command'` in
+`${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/sessionizer.local`.
+
+### AI instructions, skills, and OpenCode agents
+
+Edit the shared instructions in `ai/AGENTS.md` and the skills in `ai/skills/`.
+Keep language, test commands, and conventions specific to a project in that
+project's own `AGENTS.md`.
+
+`./dev-env` copies files for the saved AI modules. Use
+`./dev-env --only codex,copilot,opencode --dry-run` to inspect their destinations.
+Codex gets `AGENTS.md` in `CODEX_HOME` (default `~/.codex`) and skills in
+`~/.agents/skills`.
+Copilot gets a modular instructions file and skills under `COPILOT_HOME`
+(default `~/.copilot`). OpenCode gets instructions, skills, agents, and
+`opencode.json` under `${XDG_CONFIG_HOME:-$HOME/.config}/opencode`.
+Existing managed files with the same names are backed up. If you already have
+provider settings in `opencode.json`, review the dry run and reapply your settings
+from the backup or use an appropriate project config. Use `./dev-env --rollback`
+to restore a previous deployment.
+
+OpenCode starts in **Workflow**. Give it the desired outcome and verification
+criteria. For larger tasks it can call **Architect** for a plan, **Developer**
+to implement it, **QA** to run checks, **Reviewer** to inspect the diff, and
+**Docs** to draft usage or migration notes. You can invoke roles directly with
+`@architect`, `@developer`, `@qa`, `@reviewer`, or `@docs`. The starter config
+asks before shell commands and external access. Select an approved provider and
+model in OpenCode. Sign in to each CLI under the account you intend to use.
+
+Neovim uses Codex ACP or Copilot based on the selected modules, with the preset's
+preferred adapter first. Space at toggles chat, Space ai opens inline editing,
+Space an opens actions, and Space aa adds a visual selection. With Codex selected
+as the editor adapter, Space ac opens the CLI and Space aC sends a CLI task.
+With Copilot as the adapter, use `:Copilot auth` and Blink's completion picker.
+The experimental 99 integration is available whenever OpenCode is selected.
+Space 9v applies to a selection, 9s searches, 9m selects the model, and 9x stops
+requests. Credentials and provider accounts are configured through each tool.
 
 ### Debugging and testing
 
@@ -245,8 +288,7 @@ Default XDG_CONFIG_HOME is `~/.config`. Use restrictive permissions
 (e.g. chmod 600) for secret files. Existing
 `~/.config/nvim/lua/core/localnvimvariables.lua` migrates to private
 `secrets.lua` if the latter does not exist, and is locally backed up.
-The only non-secret state written by the installer is the selected profile
-and module names. Deployment backs up only affected files under a
+The installer records the selected profile, modules, and default AI shortcut. Deployment backs up only affected files under a
 user-private local state directory and never transmits them.
 
 Git's global name/email are not set by this repo. Select the correct

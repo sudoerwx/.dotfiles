@@ -3,7 +3,7 @@ local work = require("core.profile").ai == "copilot"
 return {
     "saghen/blink.cmp",
     -- Pin a released matcher; no compiler/Rust toolchain is needed.
-    version = "v1.10.2",
+    version = "^1.10.2",
     dependencies = {
         "rafamadriz/friendly-snippets",
         work and "fang2hou/blink-copilot" or nil,

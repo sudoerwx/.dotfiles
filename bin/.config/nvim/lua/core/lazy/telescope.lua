@@ -23,7 +23,7 @@ end
 
 return {
     "nvim-telescope/telescope.nvim",
-    version = "v0.2.2",
+    version = "^0.2.2",
     cmd = "Telescope", keys = keys,
     dependencies = {
         "nvim-lua/plenary.nvim",

@@ -35,7 +35,7 @@ return {
     },
     -- ── Both: chat, inline edits, agent review ──────────────────────────
     {
-        "olimorris/codecompanion.nvim", enabled = enabled, version = "v20.3.0",
+        "olimorris/codecompanion.nvim", enabled = enabled, version = "^20.3.0",
         dependencies = { "nvim-lua/plenary.nvim", "nvim-treesitter/nvim-treesitter" },
         opts = function()
             local interactions = { chat = { adapter = profile.ai }, inline = { adapter = profile.ai } }
@@ -77,7 +77,7 @@ return {
     -- OpenCode must be authenticated to the approved account/provider.
     {
         "ThePrimeagen/99",
-        enabled = personal and profile.has("opencode"),
+        enabled = profile.has("opencode"),
         config = function()
             local ai = require("99")
             ai.setup({

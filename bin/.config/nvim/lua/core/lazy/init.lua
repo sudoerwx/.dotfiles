@@ -9,7 +9,7 @@ return {
     "machakann/vim-sandwich",
     "nvim-tree/nvim-web-devicons",
     { "sudoerwx/vim-ray-so-beautiful", keys = { { "<F2>", "<cmd>Ray<cr>", mode = "x", desc = "Code screenshot" } } },
-    { "folke/which-key.nvim", version = "v3.17.0", event = "VeryLazy", opts = {
+    { "folke/which-key.nvim", version = "^3.17.0", event = "VeryLazy", opts = {
         spec = {
             { "<leader>f", group = "Find" }, { "<leader>g", group = "Git" },
             { "<leader>a", group = "AI" }, { "<leader>c", group = "Code" },

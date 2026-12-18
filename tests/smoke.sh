@@ -6,6 +6,7 @@ TEST_HOME="$(mktemp -d)"
 trap 'rm -rf -- "$TEST_HOME"' EXIT
 export HOME="$TEST_HOME" XDG_CONFIG_HOME="$TEST_HOME/config" XDG_STATE_HOME="$TEST_HOME/state"
 export XDG_DATA_HOME="$TEST_HOME/data" XDG_CACHE_HOME="$TEST_HOME/cache"
+export CODEX_HOME="$TEST_HOME/.codex" COPILOT_HOME="$TEST_HOME/.copilot"
 
 cd "$ROOT"
 for file in run dev-env lib/*.sh bin/.local/bin/tmux-sessionizer; do bash -n "$file"; done
@@ -16,7 +17,21 @@ if command -v zsh >/dev/null; then zsh -n bin/.zshrc; fi
 [[ ! -e "$XDG_CONFIG_HOME" && ! -e "$XDG_STATE_HOME" ]]
 ./run --list | grep -Fx neovim >/dev/null
 if ./run --only nonexistent --dry-run >/dev/null 2>&1; then echo "Invalid module accepted" >&2; exit 1; fi
-if ./run --profile work --only codex --dry-run >/dev/null 2>&1; then echo "Personal AI accepted in work mode" >&2; exit 1; fi
+personal="$(./run --profile personal --dry-run)"
+work="$(./run --profile work --dry-run)"
+grep -Eq '^Modules: .*codex opencode' <<< "$personal"
+grep -Fxq 'tmux Alt+h: codex' <<< "$personal"
+grep -Eq '^Modules: .*copilot$' <<< "$work"
+grep -Fxq 'tmux Alt+h: copilot' <<< "$work"
+for profile in minimal personal work; do
+    plan="$(./run --profile "$profile" --only codex,copilot,opencode --ai-default opencode --update --dry-run)"
+    grep -Fxq 'tmux Alt+h: opencode' <<< "$plan"
+    grep -Eq '^Modules: .*copilot codex opencode' <<< "$plan"
+done
+if ./run --profile work --only opencode --ai-default codex --dry-run >/dev/null 2>&1; then
+    echo "Unselected AI default accepted" >&2
+    exit 1
+fi
 
 # Copy + preservation + idempotence + rollback (including old local overrides).
 mkdir -p "$XDG_CONFIG_HOME/nvim/lua/core" "$XDG_CONFIG_HOME/unmanaged" "$HOME/.local/bin"
@@ -35,6 +50,28 @@ count="$(find "$XDG_STATE_HOME/dotfiles/backups" -mindepth 1 -maxdepth 1 -type d
 grep -Fxq 'original' "$XDG_CONFIG_HOME/nvim/init.lua"
 [[ -f "$XDG_CONFIG_HOME/nvim/lua/core/localnvimvariables.lua" && ! -e "$HOME/.tmux.conf" ]]
 [[ ! -e "$HOME/.local/bin/tmux-sessionizer" ]]
+
+# AI deployment touches only individual managed files and can be rolled back.
+mkdir -p "$HOME/.codex" "$XDG_CONFIG_HOME/dotfiles"
+printf 'existing instructions\n' > "$HOME/.codex/AGENTS.md"
+printf 'existing config\n' > "$HOME/.codex/config.toml"
+printf 'opencode copilot codex\n' > "$XDG_CONFIG_HOME/dotfiles/modules"
+./run --ai-default copilot --yes >/dev/null
+grep -Fxq copilot "$XDG_CONFIG_HOME/dotfiles/ai-default"
+update_plan="$(./run --update --dry-run)"
+grep -Eq '^Modules: .*copilot codex opencode' <<< "$update_plan"
+ai_deploy="$(./dev-env --yes)"
+cmp ai/AGENTS.md "$HOME/.codex/AGENTS.md"
+cmp ai/skills/dotfiles-plan-change/SKILL.md "$HOME/.agents/skills/dotfiles-plan-change/SKILL.md"
+cmp ai/AGENTS.md "$HOME/.copilot/instructions/dotfiles.instructions.md"
+cmp ai/AGENTS.md "$XDG_CONFIG_HOME/opencode/AGENTS.md"
+cmp ai/skills/dotfiles-verify-change/SKILL.md "$HOME/.copilot/skills/dotfiles-verify-change/SKILL.md"
+cmp ai/opencode/agents/architect.md "$XDG_CONFIG_HOME/opencode/agents/architect.md"
+grep -Fxq 'existing config' "$HOME/.codex/config.toml"
+./dev-env --yes | grep -Fx 'Already up to date.' >/dev/null
+./dev-env --yes --rollback "${ai_deploy##*Backup: }" >/dev/null
+grep -Fxq 'existing instructions' "$HOME/.codex/AGENTS.md"
+[[ ! -e "$XDG_CONFIG_HOME/opencode/agents/architect.md" ]]
 
 # Resolve platform manifests offline, including both Mac architectures and WSL.
 source lib/common.sh

@@ -7,6 +7,32 @@ TS_SESSION_COMMANDS=()
 TS_SESSION_WINDOW_NAMES=()
 TS_MAX_DEPTH=1
 [[ ! -f "$config" ]] || source "$config"
+# Existing installations can derive the shortcut from their saved modules.
+settings="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles"
+profile=minimal
+modules=""
+[[ ! -f "$settings/profile" ]] || read -r profile < "$settings/profile" || true
+[[ ! -f "$settings/modules" ]] || read -r modules < "$settings/modules" || true
+ai_default=none
+if [[ -f "$settings/ai-default" ]]; then
+    read -r ai_default < "$settings/ai-default" || true
+else
+    ai_order=(codex opencode copilot)
+    [[ "$profile" != work ]] || ai_order=(copilot codex opencode)
+    for tool in "${ai_order[@]}"; do
+        if [[ " $modules " == *" $tool "* ]]; then ai_default="$tool"; break; fi
+    done
+fi
+TS_SESSION_COMMANDS[0]=""
+TS_SESSION_WINDOW_NAMES[0]=""
+ai_command=""
+case "$ai_default" in
+    codex|copilot|opencode)
+        TS_SESSION_WINDOW_NAMES[0]="$ai_default"
+        ai_command='export PATH="$HOME/.local/bin:$HOME/.opencode/bin:$PATH"; exec '"$ai_default"
+        TS_SESSION_COMMANDS[0]="$ai_command"
+        ;;
+esac
 private="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/sessionizer.local"
 [[ ! -f "$private" ]] || source "$private"
 command -v tmux >/dev/null || { echo "tmux is required" >&2; exit 1; }
@@ -42,12 +68,21 @@ auxiliary() {
     [[ -n "${TMUX:-}" ]] || { echo "Auxiliary windows require tmux" >&2; exit 1; }
     [[ "$idx" =~ ^[0-9]+$ && "$idx" -lt "${#TS_SESSION_COMMANDS[@]}" ]] || { echo "Invalid command index" >&2; exit 1; }
     command="${TS_SESSION_COMMANDS[$idx]}"
+    if [[ "$idx" == 0 && -z "$command" ]]; then
+        tmux display-message "${pane_target[@]}" 'AI shortcut is disabled. Set a tool with ./run --ai-default.'
+        return
+    fi
+    if [[ "$idx" == 0 && "$command" == "$ai_command" ]] &&
+        ! PATH="$HOME/.local/bin:$HOME/.opencode/bin:$PATH" command -v "$ai_default" >/dev/null; then
+        tmux display-message "${pane_target[@]}" "$ai_default is missing. Install it with ./run --only $ai_default."
+        return
+    fi
     if [[ -z "$command" ]]; then
         printf 'No command configured for slot %s. Set TS_SESSION_COMMANDS[%s] in %s.\n' "$idx" "$idx" "$private" >&2
         return 1
     fi
-    session="$(tmux display-message -p '#{session_id}')"
-    path="$(tmux display-message -p '#{session_path}')"
+    session="$(tmux display-message "${pane_target[@]}" -p '#{session_id}')"
+    path="$(tmux display-message "${pane_target[@]}" -p '#{session_path}')"
     target="$session:$((69 + idx))"
     window_name="${TS_SESSION_WINDOW_NAMES[$idx]:-}"
     if [[ -n "$split" ]]; then
@@ -68,9 +103,11 @@ auxiliary() {
     fi
 }
 idx="" split="" selected=""
+pane_target=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
         -s|--session) [[ $# -gt 1 ]] || exit 2; idx="$2"; shift ;;
+        --pane) [[ $# -gt 1 && "$2" =~ ^%[0-9]+$ ]] || exit 2; pane_target=(-t "$2"); shift ;;
         --vsplit) split=-h ;;
         --hsplit) split=-v ;;
         -h|--help) echo "tmux-sessionizer [directory] | -s INDEX [--vsplit|--hsplit]"; exit ;;
