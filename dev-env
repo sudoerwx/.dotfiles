@@ -1,84 +1,154 @@
 #!/usr/bin/env bash
-
-script_dir=$(cd "$(dirname "$(realpath "${BASH_SOURCE[0]}")")" && pwd)
-source "$script_dir/bash-helpers"
-
-dry="0"
-
+# One-way configuration deployment with per-target staging and local backups.
+set -eo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+source "$ROOT/lib/common.sh"
+umask 077
+ONLY=""
+ROLLBACK=""
 while [[ $# -gt 0 ]]; do
-    if [[ $1 == "--dry" ]]; then
-        dry="1"
-    fi
+    case "$1" in
+        --only) [[ $# -gt 1 ]] || die "Missing component list"; ONLY="$2"; shift ;;
+        --dry|--dry-run) DRY=1 ;;
+        --yes|-y) YES=1 ;;
+        --rollback) ROLLBACK=latest; if [[ $# -gt 1 && "$2" != --* ]]; then ROLLBACK="$2"; shift; fi ;;
+        -h|--help) printf 'Usage: ./dev-env [--only nvim,zsh,tmux,git,kitty,clangd,sessionizer] [--dry-run] [--yes] [--rollback [backup-id]]\n'; exit ;;
+        *) die "Unknown option: $1" ;;
+    esac
     shift
 done
-
-log() {
-
-    if [[ $dry -eq 1 ]]; then
-        echo "[DRY RUN]: $*"
-    else
-        echo "$*"
+detect_platform
+BACKUPS="$STATE_HOME/dotfiles/backups"
+TARGETS=(nvim zsh tmux git kitty clangd sessionizer)
+source_for() {
+    case "$1" in
+        nvim) printf '%s' "$ROOT/bin/.config/nvim" ;;
+        zsh) printf '%s' "$ROOT/bin/.zshrc" ;;
+        tmux) printf '%s' "$ROOT/bin/.tmux.conf" ;;
+        git) printf '%s' "$ROOT/bin/.globalgitignore" ;;
+        kitty) printf '%s' "$ROOT/bin/.config/kitty" ;;
+        clangd) printf '%s' "$ROOT/bin/.config/clangd/config.yaml" ;;
+        sessionizer) printf '%s' "$ROOT/bin/.config/tmux-sessionizer/tmux-sessionizer.conf" ;;
+        sessionizer-bin) printf '%s' "$ROOT/bin/.local/bin/tmux-sessionizer" ;;
+        clangd-mac) printf '%s' "$ROOT/bin/.config/clangd/config.yaml" ;;
+        *) die "Unknown target: $1" ;;
+    esac
+}
+destination_for() {
+    case "$1" in
+        nvim) printf '%s' "$CONFIG_HOME/nvim" ;;
+        zsh) printf '%s' "$HOME/.zshrc" ;;
+        tmux) printf '%s' "$HOME/.tmux.conf" ;;
+        git) printf '%s' "$CONFIG_HOME/git/ignore" ;;
+        kitty) printf '%s' "$CONFIG_HOME/kitty" ;;
+        clangd) printf '%s' "$CONFIG_HOME/clangd/config.yaml" ;;
+        clangd-mac) printf '%s' "$HOME/Library/Preferences/clangd/config.yaml" ;;
+        sessionizer) printf '%s' "$CONFIG_HOME/tmux-sessionizer/tmux-sessionizer.conf" ;;
+        sessionizer-bin) printf '%s' "$LOCAL_BIN/tmux-sessionizer" ;;
+        *) die "Unknown target: $1" ;;
+    esac
+}
+new_backup() {
+    mkdir -p "$BACKUPS"
+    BACKUP="$(mktemp -d "$BACKUPS/$(date +%Y%m%d-%H%M%S).XXXXXX")"
+    : > "$BACKUP/manifest"
+}
+# Stage the replacement next to the destination so rename is atomic per entry.
+# If installation fails, put back the original immediately.
+replace() (
+    set -e
+    local source="$1" dest="$2" parent stage
+    parent="$(dirname "$dest")"; mkdir -p "$parent"
+    stage="$(mktemp -d "$parent/.dotfiles-stage.XXXXXX")"
+    trap 'rm -rf -- "$stage"' EXIT
+    [[ "$source" == absent ]] || cp -pR "$source" "$stage/new"
+    if [[ -e "$dest" || -L "$dest" ]]; then mv "$dest" "$stage/old"; fi
+    if [[ "$source" != absent ]] && ! mv "$stage/new" "$dest"; then
+        if [[ -e "$stage/old" || -L "$stage/old" ]]; then mv "$stage/old" "$dest"; fi
+        die "Could not replace $dest; previous target restored"
     fi
-
+)
+save_target() {
+    local key="$1" dest="$2"
+    if [[ -e "$dest" || -L "$dest" ]]; then
+        cp -pR "$dest" "$BACKUP/$key"
+        printf '%s present\n' "$key" >> "$BACKUP/manifest"
+    else printf '%s absent\n' "$key" >> "$BACKUP/manifest"; fi
 }
-
-
-execute() {
-    log "Executing: $*"
-
-    if [[ $dry -eq 1 ]]; then
-        return
+if [[ -n "$ROLLBACK" ]]; then
+    if [[ "$ROLLBACK" == latest ]]; then
+        [[ -d "$BACKUPS" ]] || die "No backups"
+        ROLLBACK="$(ls -1t "$BACKUPS" | head -1)"
     fi
-    "$@"
-}
-
-copy_file() {
-    from=$1
-    to=$2
-    name=$(basename "$from")
-    execute rm "$to"/"$name"
-    execute cp "$from" "$to"/"$name"
-}
-
-copy_dir() {
-    pushd "$1" > /dev/null || exit
-    to=$2
-    dirs=$(find . -maxdepth 1 -mindepth 1 -type d)
-    execute mkdir -p "$to"
-
-    for dir in $dirs; do
-        local_nvim_files=""
-        if [[ "$dir" == "./nvim" && "$dry" -eq 0 && -d "$to/$dir" ]]; then
-            local_nvim_files=$(mktemp -d)
-            for local_file in lazy-lock.json lua/core/localnvimvariables.lua; do
-                if [[ -f "$to/$dir/$local_file" ]]; then
-                    mkdir -p "$local_nvim_files/$(dirname "$local_file")"
-                    cp -p "$to/$dir/$local_file" "$local_nvim_files/$local_file"
-                fi
-            done
-        fi
-        execute rm -rf "$to"/"$dir"
-        execute cp -r "$dir" "$to"/"$dir"
-        if [[ -n "$local_nvim_files" ]]; then
-            execute cp -r "$local_nvim_files/." "$to/$dir/"
-            execute rm -rf "$local_nvim_files"
-        fi
-    done
-    popd > /dev/null || exit
-}
-
-log "--------- dev-env ---------"
-
-
-cd "$script_dir" || exit
-
-copy_dir ./bin/.config ~/.config
-if [[ "$OSTYPE" == "darwin"* ]]; then
-    execute mkdir -p "$HOME/Library/Preferences/clangd"
-    execute cp ./bin/.config/clangd/config.yaml "$HOME/Library/Preferences/clangd/config.yaml"
+    [[ "$ROLLBACK" != */* && "$ROLLBACK" != .* && -s "$BACKUPS/$ROLLBACK/manifest" ]] || die "Unknown backup"
+    OLD="$BACKUPS/$ROLLBACK"
+    log "Restore backup: $ROLLBACK"
+    confirm "Restore these managed targets?" || exit 0
+    (( DRY )) || new_backup
+    while read -r key status; do
+        dest="$(destination_for "$key")"
+        log "Restore $dest ($status)"
+        (( DRY )) && continue
+        save_target "$key" "$dest"
+        if [[ "$status" == present ]]; then [[ -e "$OLD/$key" || -L "$OLD/$key" ]] || die "Backup entry missing: $key"; replace "$OLD/$key" "$dest"
+        elif [[ "$status" == absent ]]; then replace absent "$dest"
+        else die "Invalid backup manifest"; fi
+    done < "$OLD/manifest"
+    log "Rollback complete."
+    exit
 fi
-copy_dir ./bin/.local ~/.local
-copy_file ./bin/antigen.zsh ~/
-copy_file ./bin/.zshrc ~/
-copy_file ./bin/.tmux.conf ~/
-copy_file ./bin/.globalgitignore ~/
+
+if [[ -n "$ONLY" ]]; then
+    IFS=',' read -r -a requested <<< "$ONLY"
+else
+    requested=(nvim zsh tmux git sessionizer)
+    if [[ -f "$CONFIG_HOME/dotfiles/modules" ]]; then
+        modules=(); read -r -a modules < "$CONFIG_HOME/dotfiles/modules" || true
+        requested=()
+        for key in nvim zsh tmux git kitty clangd sessionizer; do
+            module="$key"; [[ "$key" == nvim ]] && module=neovim
+            [[ "$key" == clangd ]] && module=embedded
+            [[ "$key" == sessionizer ]] && module=tmux
+            if contains "$module" "${modules[@]}"; then requested+=("$key"); fi
+        done
+    fi
+fi
+keys=()
+for key in "${requested[@]}"; do
+    contains "$key" "${TARGETS[@]}" || die "Unknown component: $key"
+    if ! contains "$key" "${keys[@]}"; then keys+=("$key"); fi
+    [[ "$key" != sessionizer ]] || keys+=(sessionizer-bin)
+    if [[ "$key" == clangd && "$OS" == macos ]]; then keys+=(clangd-mac); fi
+done
+[[ ${#keys[@]} -gt 0 ]] || die "No components selected"
+log "Configuration deployment:"
+for key in "${keys[@]}"; do log "  $key -> $(destination_for "$key")"; done
+confirm "Deploy these configurations? Existing targets will be backed up locally." || exit 0
+if (( DRY )); then log "[dry-run] No changes made."; exit; fi
+# Avoid empty backup entries; never touch the state directory on a no-op.
+changed=()
+for key in "${keys[@]}"; do
+    src="$(source_for "$key")"; dest="$(destination_for "$key")"
+    [[ -e "$src" ]] || die "Managed source missing: $src"
+    if [[ -e "$dest" && ! -L "$dest" ]] && diff -qr "$src" "$dest" >/dev/null 2>&1; then
+        log "Unchanged: $dest"
+    else changed+=("$key"); fi
+done
+[[ ${#changed[@]} -gt 0 ]] || { log "Already up to date."; exit; }
+keys=("${changed[@]}")
+new_backup
+# Preserve legacy machine-local Lua overrides outside the managed directory.
+legacy="$CONFIG_HOME/nvim/lua/core/localnvimvariables.lua"
+private="$CONFIG_HOME/dotfiles/secrets.lua"
+if contains nvim "${keys[@]}" && [[ -f "$legacy" ]]; then
+    mkdir -p "$(dirname "$private")"
+    if [[ ! -e "$private" ]]; then cp -p "$legacy" "$private"; chmod 600 "$private"; fi
+fi
+for key in "${keys[@]}"; do
+    src="$(source_for "$key")"; dest="$(destination_for "$key")"
+    [[ -e "$src" ]] || die "Managed source missing: $src"
+    save_target "$key" "$dest"
+    replace "$src" "$dest"
+    log "Deployed: $dest"
+done
+log "Backup: $(basename "$BACKUP")"

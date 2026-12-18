@@ -1,104 +1,44 @@
-local silent = { silent = true }
-local silentNoremap = { noremap = true, silent = true, }
+local function map(mode, lhs, rhs, desc)
+    vim.keymap.set(mode, lhs, rhs, { desc = desc, silent = true })
+end
 
--- LSP mappings
-vim.keymap.set('n', 'gD', vim.lsp.buf.declaration, silentNoremap)
-vim.keymap.set('n', 'gd', vim.lsp.buf.definition, silentNoremap)
--- vim.keymap.set('n', 'K', vim.lsp.buf.hover, silentNoremap)
-vim.keymap.set('n', 'gi', vim.lsp.buf.implementation, silentNoremap)
-vim.keymap.set({ 'n', 'i' }, '<C-k>', vim.lsp.buf.signature_help, silentNoremap)
-vim.keymap.set('n', 'gt', vim.lsp.buf.type_definition, silentNoremap)
-vim.keymap.set('n', '<leader>rn', vim.lsp.buf.rename, silentNoremap)
-vim.keymap.set('n', '<leader>ca', vim.lsp.buf.code_action, silentNoremap)
-vim.keymap.set('n', 'gr', vim.lsp.buf.references, silentNoremap)
-vim.keymap.set('n', '<leader>dp', vim.diagnostic.goto_prev, silentNoremap)
-vim.keymap.set('n', '<leader>dn', vim.diagnostic.goto_next, silentNoremap)
-vim.keymap.set('n', '<leader>q', vim.diagnostic.setloclist, silentNoremap)
+-- ── Files, saves & editing ───────────────────────────────────────────────
+map({ "n", "i" }, "<C-s>", "<Esc><cmd>write<cr>", "Save file")
+map("n", "<leader>ws", "<cmd>noautocmd write<cr>", "Save without autocmds")
+map({ "n", "x" }, "<leader>d", "d", "Cut")
+map("n", "<leader>dd", "dd", "Cut line")
+map("n", "<leader>D", "D", "Cut to end of line")
+map("x", "p", '"_dP', "Paste without overwriting register")
+map("n", "<C-u>", "<C-u>zz", "Scroll up (centered)")
+map("n", "<C-d>", "<C-d>zz", "Scroll down (centered)")
+map("n", "<leader>x", function()
+    local path = vim.api.nvim_buf_get_name(0)
+    if path ~= "" then vim.system({ "chmod", "+x", path }, {}, function(result)
+        if result.code ~= 0 then vim.schedule(function() vim.notify("chmod failed", vim.log.levels.ERROR) end) end
+    end) end
+end, "Make file executable")
+map("n", "<leader>u", "<cmd>Undotree<cr>", "Undo history")
 
+-- ── Diagnostics, quickfix and formatting ─────────────────────────────────
+map("n", "<leader>q", vim.diagnostic.setloclist, "Diagnostics: location list")
+map("n", "<leader>cd", vim.diagnostic.open_float, "Diagnostics: current line")
+map({ "n", "x" }, "<leader>==", function() require("conform").format({ async = true }) end, "Format")
+map({ "n", "x" }, "<leader>=n", vim.lsp.buf.format, "Format with LSP only")
+map("n", "<leader>cn", function() require("neogen").generate() end, "Generate documentation")
 
--- mapping for buffers control
--- vim.keymap.set('n',"<S-H>", ":BufferPrevious<CR>", silent,{})
--- vim.keymap.set('n',"<S-L>", ":BufferNext<CR>", silent,{})
-vim.keymap.set('n', "<S-H>", ":BufferLineCyclePrev<CR>", silent)
-vim.keymap.set('n', "<S-L>", ":BufferLineCycleNext<CR>", silent)
+-- ── Buffers and windows ──────────────────────────────────────────────────
+map("n", "<S-h>", "<cmd>bprevious<cr>", "Previous buffer")
+map("n", "<S-l>", "<cmd>bnext<cr>", "Next buffer")
+map("n", "<M-q>", "<cmd>confirm bdelete<cr>", "Close current buffer")
+for _, direction in ipairs({ "h", "j", "k", "l" }) do
+    map("n", "<leader>" .. direction, "<cmd>wincmd " .. direction .. "<cr>", "Focus split " .. direction)
+end
+map("n", "<leader>-", "<cmd>vertical resize -5<cr>", "Shrink split")
+map("n", "<leader>+", "<cmd>vertical resize +5<cr>", "Grow split")
+map("n", "<leader>tw", function() vim.opt_local.wrap = not vim.wo.wrap end, "Toggle line wrap")
 
--- formatting mappings
--- vim.keymap.set('n', "<leader>=n", ":Neoformat<CR>", silent)
-vim.keymap.set({ 'n', 'v' }, '<leader>=n', function()
-    vim.lsp.buf.format()
-end, { noremap = true, silent = true, })
-
-vim.keymap.set({ 'n', 'v' }, '<leader>==', function()
-    -- vim.lsp.buf.format { filter = function(client) return client.name ~= "ts_ls" end }
-    require("conform").format()
-end, { noremap = true, silent = true, })
-
-
--- save mappings
-vim.keymap.set('n', "<C-S>", ":w<CR>", {})
-vim.keymap.set('i', "<C-S>", "<C-O>:w<CR>", {})
-vim.keymap.set('n', "<C-A>", ":noa w<CR>", {})
-vim.keymap.set('i', "<C-A>", "<C-O>:noa w<CR>", {})
-
--- Delete /Cut mapping
-vim.keymap.set('n', "<leader>d", "d", {})
-vim.keymap.set('x', "<leader>d", "d", {})
-vim.keymap.set('n', "<leader>dd", "dd", {})
-vim.keymap.set('n', "<leader>D", "D", {})
-
--- scroll map
-vim.keymap.set('n', "<C-u>", "<C-u>zz", {})
-vim.keymap.set('n', "<C-d>", "<C-d>zz", {})
-
--- mapping paste
-vim.keymap.set('i', "<C-p>", '<C-o>"+p', {})
-vim.keymap.set('v', 'p', '"_dP', {})
-
--- Buffers delete
-vim.keymap.set('n', "<M-q>", ":Bdelete menu<CR>", {})
-
--- Remapping for windows movements
-vim.keymap.set('n', '<leader>h', ':wincmd h<CR>', {})
-vim.keymap.set('n', '<leader>j', ':wincmd j<CR>', {})
-vim.keymap.set('n', '<leader>k', ':wincmd k<CR>', {})
-vim.keymap.set('n', '<leader>l', ':wincmd l<CR>', {})
-vim.keymap.set('n', '<leader>-', ':vertical resize -5<CR>', {})
-vim.keymap.set('n', '<leader>+', ':vertical resize +5<CR>', {})
-
--- Code screenchot snippet Ray mapping
-vim.keymap.set('v', "<F2>", ":Ray<CR>", {})
-
--- Neogen doc generation
-vim.keymap.set('n', "gdd", ":lua require('neogen').generate()<CR>", { noremap = true, silent = true })
-
--- Make current file executable
-vim.keymap.set('n', '<leader>x', ':!chmod +x %<CR>', {})
-
--- vim.keymap.set('n', '-', ':!xdg-open %<CR>', {})
--- vim.keymap.set('n',"<F8>", ":SymbolsOutline<CR>",{})
-
--- Line swapping
--- vim.keymap.set('n','<c-j>', ' :m .+1<CR>==',{})
--- vim.keymap.set('n','<c-k>', ':m .-2<CR>==',{})
--- inoremap('<c-j>', '<Esc>:m .+1<CR>==gi')
--- inoremap('<c-k>', '<Esc>:m .-2<CR>==gi')
--- vim.keymap.set('v','<c-j>', ":m '>+1<CR>gv=gv",{})
--- vim.keymap.set('v','<c-k>', ":m '<-2<CR>gv=gv",{})
-
--- in lua
--- vim.keymap.set({'n','i'},"<ScrollWheelUp>", "<C-Y>",{})
--- vim.keymap.set({'n','i'},"<ScrollWheelDown>", "<C-E>",{})
-vim.keymap.set("n", "<C-f>", "<cmd>silent! !tmux neww tmux-sessionizer<CR>", {})
-
--- vim.keymap.set('n', '<leader>an', ':CodeCompanionActions<CR>', {})
--- vim.keymap.set('n', '<leader>at', ':CodeCompanionChat Toggle<CR>', {})
-vim.keymap.set({ "n", "v" }, "<leader>an", "<cmd>CodeCompanionActions<cr>", { noremap = true, silent = true })
-vim.keymap.set({ "n", "v" }, "<leader>at", "<cmd>CodeCompanionChat Toggle<cr>", { noremap = true, silent = true })
-vim.keymap.set("v", "ga", "<cmd>CodeCompanionChat Add<cr>", { noremap = true, silent = true })
-
--- Expand 'cc' into 'CodeCompanion' in the command line
-vim.cmd([[cab cc CodeCompanion]])
-
--- Expand 'ct' into 'CloakToggle' in the command line
-vim.cmd([[cab ct CloakToggle]])
-
+-- ── Tmux project navigation ──────────────────────────────────────────────
+map("n", "<C-f>", function()
+    if not vim.env.TMUX then vim.notify("Sessionizer requires tmux", vim.log.levels.WARN); return end
+    vim.system({ "tmux", "new-window", "-c", vim.fn.getcwd(), "tmux-sessionizer" })
+end, "Switch tmux project")

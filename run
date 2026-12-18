@@ -1,51 +1,159 @@
 #!/usr/bin/env bash
+# Install selected components. Configuration deployment is intentionally separate.
+set -eo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+source "$ROOT/lib/common.sh"
+source "$ROOT/lib/packages.sh"
+export PATH="$LOCAL_BIN:$HOME/.opencode/bin:$PATH"
 
-script_dir=$(cd "$(dirname "$(realpath "${BASH_SOURCE[0]}")")" && pwd)
-filter=""
-dry="0"
-
-
+MODULES=(core build tmux zsh git python node neovim web web-tools go rust java embedded review copilot codex opencode deno fonts kitty clipboard-x11 clipboard-wayland check)
+PROFILE=minimal
+if [[ -f "$CONFIG_HOME/dotfiles/profile" ]]; then read -r PROFILE < "$CONFIG_HOME/dotfiles/profile" || true; fi
+EXISTING_PROFILE="$PROFILE"
+ONLY=""
+PROFILE_EXPLICIT=0
+LIST=0
+DOCTOR=0
 while [[ $# -gt 0 ]]; do
-    if [[ $1 == "--dry" ]]; then
-        dry="1"
-    else
-        filter="$1"
-    fi
+    case "$1" in
+        --profile) [[ $# -gt 1 ]] || die "Missing profile"; PROFILE="$2"; PROFILE_EXPLICIT=1; shift ;;
+        --only) [[ $# -gt 1 ]] || die "Missing module list"; ONLY="$2"; shift ;;
+        --dry|--dry-run) DRY=1 ;;
+        --yes|-y) YES=1 ;;
+        --list) LIST=1 ;;
+        --doctor) DOCTOR=1 ;;
+        -h|--help) printf 'Usage: ./run [--profile minimal|personal|work] [--only comma,list] [--dry-run] [--yes] [--list|--doctor]\n'; exit ;;
+        *) die "Unknown option: $1" ;;
+    esac
     shift
 done
+if (( LIST )); then printf '%s\n' "${MODULES[@]}"; exit; fi
+detect_platform
+if (( DOCTOR )); then
+    log "Platform: $OS / $ARCH ($PM)"
+    for cmd in git curl nvim tmux zsh fzf rg fd fdfind cc tree-sitter node npm python3 gh go cargo java codex; do
+        if has "$cmd"; then printf 'OK      %s\n' "$cmd"; else printf 'MISSING %s\n' "$cmd"; fi
+    done
+    exit
+fi
+case "$PROFILE" in
+    minimal) DEFAULTS=(core tmux zsh git neovim) ;;
+    personal) DEFAULTS=(core tmux zsh git neovim web python review codex) ;;
+    work) DEFAULTS=(core tmux zsh git neovim web review copilot) ;;
+    *) die "Unknown profile: $PROFILE" ;;
+esac
 
-log() {
-
-    if [[ $dry -eq 1 ]]; then
-        echo "[DRY RUN]: $*"
+if [[ -n "$ONLY" ]]; then
+    IFS=',' read -r -a SELECTED <<< "$ONLY"
+elif [[ -t 0 && -t 1 && $YES == 0 && $DRY == 0 ]]; then
+    if (( ! PROFILE_EXPLICIT )); then
+        printf 'Profile (minimal/personal/work) [%s]: ' "$PROFILE"; read -r answer
+        [[ -z "$answer" ]] || exec "$ROOT/run" --profile "$answer"
+    fi
+    log "Select components (Tab to toggle; Enter to confirm)."
+    if has fzf; then
+        choices="$( { printf 'DEFAULT (use %s preset)\n' "$PROFILE"; for m in "${MODULES[@]}"; do printf '%s\n' "$m"; done; } |
+            fzf --multi --height=80% --border --prompt='Dotfiles > ' --header='Enter: preset or current row | Tab: select exact modules')" || exit 0
+        SELECTED=()
+        while read -r line; do
+            if [[ "$line" == DEFAULT* ]]; then SELECTED+=("${DEFAULTS[@]}")
+            elif [[ -n "$line" ]]; then SELECTED+=("$line"); fi
+        done <<< "$choices"
+        [[ ${#SELECTED[@]} -gt 0 ]] || SELECTED=("${DEFAULTS[@]}")
     else
-        echo "$*"
+        printf 'Available: %s\nDefaults: %s\n' "${MODULES[*]}" "${DEFAULTS[*]}"
+        printf 'Space-separated modules (Enter for defaults): '; read -r answer
+        if [[ -n "$answer" ]]; then read -r -a SELECTED <<< "$answer"; else SELECTED=("${DEFAULTS[@]}"); fi
     fi
-
-}
-
-
-execute() {
-    log "Executing: $*"
-
-    if [[ $dry -eq 1 ]]; then
-        return
-    fi
-    "$@"
-}
-
-
-echo "$script_dir - $filter"
-
-cd "$script_dir" || exit
-
-scripts=$(find ./runs -maxdepth 1 -mindepth 1  -type f)
-
-for script in $scripts; do
-    if echo "$script" | grep -qv "$filter"; then
-        log "filtered: $script"
-        continue
-    fi
-
-    execute ./"$script"
+else
+    SELECTED=("${DEFAULTS[@]}")
+fi
+for m in "${SELECTED[@]}"; do contains "$m" "${MODULES[@]}" || die "Unknown module: $m"; done
+if [[ "$PROFILE" == work ]] && { contains codex "${SELECTED[@]}" || contains opencode "${SELECTED[@]}"; }; then
+    die "Personal AI tools cannot be selected in the work profile."
+fi
+if [[ "$PROFILE" != work ]] && contains copilot "${SELECTED[@]}"; then die "Select the work profile for Copilot."; fi
+if [[ "$PROFILE" != personal ]] && { contains codex "${SELECTED[@]}" || contains opencode "${SELECTED[@]}"; }; then
+    die "Select the personal profile for Codex/OpenCode."
+fi
+# Resolve dependencies in a fixed order. Neovim needs compiler tools, the parser CLI,
+# and Python for GitHub release digest checks. Node is only needed by selected features.
+add() { contains "$1" "${SELECTED[@]}" || SELECTED+=("$1"); }
+add core
+for m in "${SELECTED[@]}"; do
+    case "$m" in neovim) add build; add python ;; esac
+    case "$m" in web|web-tools|copilot|codex|opencode|deno) add node ;; embedded) add build ;; review) add git ;; esac
+    [[ "$m" != opencode ]] || add codex
 done
+if [[ "$OS" == linux ]]; then
+    if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then add clipboard-wayland
+    elif [[ -n "${DISPLAY:-}" ]]; then add clipboard-x11; fi
+fi
+ordered=()
+for m in "${MODULES[@]}"; do if contains "$m" "${SELECTED[@]}"; then ordered+=("$m"); fi; done
+SELECTED=("${ordered[@]}")
+log "Platform: $OS / $ARCH ($PM)"
+log "Profile: $PROFILE"
+log "Modules: ${SELECTED[*]}"
+log "Package plan:"; packages_for | sed 's/^/  /'
+confirm "Proceed with this plan?" || exit 0
+install_packages
+if contains node "${SELECTED[@]}"; then install_node; fi
+if contains neovim "${SELECTED[@]}"; then install_treesitter; install_nvim; fi
+if contains codex "${SELECTED[@]}"; then
+    if ! has codex; then install_npm "@openai/codex@$CODEX_VERSION"; fi
+    # CodeCompanion uses its ACP bridge, separately installed via Mason.
+fi
+if contains web-tools "${SELECTED[@]}"; then
+    # Legacy global conveniences are optional. Project dependencies still win.
+    for package in typescript@5.9.3 eslint@9.39.1 prettier@3.6.2 nodemon@3.1.10 pm2@6.0.13 @fsouza/prettierd@0.29.0 eslint_d@15.1.1 yarn@1.22.22 ts-node@10.9.2; do
+        install_npm "$package"
+    done
+fi
+if contains deno "${SELECTED[@]}" && ! has deno; then
+    install_npm "deno@2.5.6"
+fi
+if contains opencode "${SELECTED[@]}"; then
+    if ! has opencode; then
+        install_npm "opencode-ai@2.6.0"
+    fi
+fi
+if contains fonts "${SELECTED[@]}"; then
+    if [[ "$OS" == wsl ]]; then log "WSL: install fonts in Windows, not inside WSL."
+    else
+        target="$HOME/.local/share/fonts"; [[ "$OS" == macos ]] && target="$HOME/Library/Fonts"
+        execute mkdir -p "$target"
+        for font in "$ROOT"/fonts/*.otf; do [[ -f "$font" ]] && execute cp "$font" "$target/"; done
+        if [[ "$OS" == linux ]]; then execute fc-cache -f "$target"; fi
+    fi
+fi
+if contains kitty "${SELECTED[@]}" && [[ "$OS" == macos ]]; then log "Kitty: install the approved macOS application separately."; fi
+if contains git "${SELECTED[@]}"; then
+    # Identities are deliberately never set from this repository.
+    execute git config --global user.useConfigOnly true
+    execute git config --global core.editor nvim
+    execute git config --global push.autoSetupRemote true
+    execute git config --global core.excludesfile "$CONFIG_HOME/git/ignore"
+    execute git config --global status.submodulesummary 1
+    execute git config --global diff.submodule log
+    execute git config --global submodule.recurse true
+    execute git config --global push.recurseSubmodules on-demand
+    execute git config --global fetch.recurseSubmodules on-demand
+    if [[ "$PROFILE" == work ]] && git config --global --get user.email >/dev/null 2>&1; then
+        log "Existing global Git identity found. Verify it is appropriate for this machine; values are not printed."
+    fi
+fi
+# Only non-secret selections are written here. Never copy local secrets.
+if (( ! DRY )); then
+    mkdir -p "$CONFIG_HOME/dotfiles"
+    if [[ -n "$ONLY" && -f "$CONFIG_HOME/dotfiles/profile" && $PROFILE_EXPLICIT == 0 ]]; then
+        PROFILE="$(cat "$CONFIG_HOME/dotfiles/profile")"
+    fi
+    if [[ -n "$ONLY" && -f "$CONFIG_HOME/dotfiles/modules" ]]; then
+        previous=(); read -r -a previous < "$CONFIG_HOME/dotfiles/modules" || true
+        if [[ "$PROFILE" == "$EXISTING_PROFILE" ]]; then for m in "${previous[@]}"; do add "$m"; done; fi
+    fi
+    printf '%s\n' "$PROFILE" > "$CONFIG_HOME/dotfiles/profile"
+    printf '%s\n' "${SELECTED[*]}" > "$CONFIG_HOME/dotfiles/modules"
+fi
+log "Done. Run ./dev-env to deploy selected configuration files."

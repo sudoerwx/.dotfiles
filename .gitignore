@@ -1,3 +1,11 @@
 .DS_Store
 localnvimvariables.lua
 /tmp/*
+
+# Local overrides and credentials are never repository content.
+secrets.lua
+secrets.zsh
+*.local
+.env
+.env.*
+nvim.log

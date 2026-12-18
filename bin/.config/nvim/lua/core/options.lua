@@ -1,82 +1,58 @@
-vim.opt.foldmethod = "expr"
-vim.opt.foldexpr = "nvim_treesitter#foldexpr()"
-vim.opt.foldlevelstart = 99
-vim.opt.clipboard = 'unnamedplus' -- Copy/paste to system clipboard
-vim.opt.smartcase = true
-vim.opt.ignorecase = true
+-- ── Editing ──────────────────────────────────────────────────────────────
+vim.g.mapleader = " "
+vim.g.maplocalleader = " "
+local o = vim.opt
+o.number = true
+o.relativenumber = true
+o.tabstop = 4
+o.softtabstop = 4
+o.shiftwidth = 4
+o.expandtab = true
+o.smartindent = true
+o.smartcase = true
+o.ignorecase = true
+o.hlsearch = false
+o.incsearch = true
+o.scrolloff = 8
+o.signcolumn = "yes"
+o.updatetime = 250
+o.confirm = true
+o.showmatch = true
+o.colorcolumn = "120"
+o.wrap = false
+o.list = true
+o.listchars = { eol = "↲", tab = "» ", trail = "·", extends = "<", precedes = ">", conceal = "┊", nbsp = "␣" }
+o.shortmess:append("c")
 
-vim.opt.listchars = {
-    eol = '↲',
-    tab = '» ',
-    trail = '·',
-    extends = '<',
-    precedes = '>',
-    conceal = '┊',
-    nbsp = '␣',
-}
-vim.opt.list = true
-vim.opt.shortmess:append({ c = true })
+-- ── Persistence & display ────────────────────────────────────────────────
+o.undofile = true
+o.swapfile = true
+o.backup = false
+o.foldlevelstart = 99
+o.termguicolors = true
+o.winborder = "rounded"
+o.laststatus = 3
 
-vim.g.mapleader = ' '
+-- ── Clipboard ────────────────────────────────────────────────────────────
+-- Native providers (pbcopy, wl-copy, xclip, win32yank) take precedence.
+-- On remote terminals, Neovim can use OSC 52 when no provider is available.
+if vim.fn.has("wsl") == 1 and vim.fn.executable("win32yank.exe") == 1 then
+    vim.g.clipboard = {
+        name = "win32yank",
+        copy = { ["+"] = "win32yank.exe -i --crlf", ["*"] = "win32yank.exe -i --crlf" },
+        paste = { ["+"] = "win32yank.exe -o --lf", ["*"] = "win32yank.exe -o --lf" },
+        cache_enabled = 0,
+    }
+end
+o.clipboard = "unnamedplus"
 
--- screenshots
-vim.g.ray_options = {
-    colors = 'candy'
-}
-vim.g.gruvbox_material_statusline_style = 'mix'
-vim.g.gruvbox_material_diagnostic_virtual_text = 'colored'
-vim.g.gruvbox_material_transparent_background = 1
-vim.g.gruvbox_material_background = 'soft'
-vim.g.gruvbox_material_palette = 'mix'
-vim.g.gruvbox_material_better_performance = 1
-
-vim.g.gitgutter_sign_added = '▎'
-vim.g.gitgutter_sign_modified = '▎'
-vim.g.gitgutter_sign_removed = '▎'
-
-vim.g.diffget_local_map = 'gj'
-vim.g.diffget_upstream_map = 'gf'
-vim.g.neoformat_only_msg_on_error = 1
-
-
--- Nord
-vim.g.nord_bold = false
-vim.g.nord_borders = true
-vim.g.nord_disable_background = true
-
-
-
-vim.opt.nu = true
-vim.opt.relativenumber = true
-
-vim.opt.tabstop = 4
-vim.opt.softtabstop = 4
-vim.opt.shiftwidth = 4
-vim.opt.expandtab = true
-
-vim.opt.smartindent = true
-
-vim.opt.swapfile = false
-vim.opt.backup = false
-vim.opt.undodir = os.getenv("HOME") .. "/.vim/undodir"
-vim.opt.undofile = true
-
-vim.opt.hlsearch = false
-vim.opt.incsearch = true
-
-vim.opt.termguicolors = true
-
-vim.opt.scrolloff = 8
-vim.opt.signcolumn = "yes"
-vim.opt.isfname:append("@-@")
-
-vim.opt.updatetime = 50
-vim.opt.confirm = true
-vim.opt.showmatch = true    -- Highlight matching parenthesis
-vim.opt.colorcolumn = '120' -- Line ht marker at *** columns
-vim.opt.wrap = true
-
-vim.g.netrw_fastbrowse = 0
-vim.g.netrw_keepdir = 0
-vim.g.netrw_localcopydircmd = 'cp -r'
-vim.o.winborder = 'rounded'
+-- ── Diagnostics ──────────────────────────────────────────────────────────
+local severity = vim.diagnostic.severity
+vim.diagnostic.config({
+    virtual_text = { current_line = true, source = "if_many" },
+    signs = { text = { [severity.ERROR] = "", [severity.WARN] = "", [severity.HINT] = "󰌵", [severity.INFO] = "" } },
+    underline = true,
+    update_in_insert = false,
+    severity_sort = true,
+    float = { source = "if_many", border = "rounded" },
+})

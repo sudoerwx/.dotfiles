@@ -1,93 +1,53 @@
-#!/usr/bin/env zsh
-
-PATH="$HOME/.local/bin:$HOME/bin:/usr/local/bin:/usr/local/opt/make/libexec/gnubin:$PATH"
-
-# Path to your oh-my-zsh installation.
-export ZSH="$HOME/.oh-my-zsh"
-
-plugins=(
-  npm
-  git
-  bundler
-)
-
-source $ZSH/oh-my-zsh.sh
-export MANPATH="/usr/local/man:$MANPATH"
-export EDITOR='nvim'
-export REACT_EDITOR='nvim'
-
-export PATH="$HOME/.cargo/bin:$PATH"
-export SUDO_EDITOR="$(command -v nvim || command -v vim || command -v vi)"
-
-ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE="fg=#95a5a6"
-
-source ~/antigen.zsh
-
-# Load the oh-my-zsh's library.
-antigen use oh-my-zsh
-
-# Bundles from the default repo (robbyrussell's oh-my-zsh).
-antigen bundle git
-antigen bundle pip
-antigen bundle command-not-found
-
-# Syntax highlighting bundle.
-antigen bundle zsh-users/zsh-syntax-highlighting
-antigen theme spaceship-prompt/spaceship-prompt
-
-antigen bundle zsh-users/zsh-autosuggestions
-antigen bundle 'wfxr/forgit@main'
-
-#tmux
-antigen bundle thewtex/tmux-mem-cpu-load
-
-
-# Tell Antigen that you're done.
-antigen apply
-
-export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
-[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
-
+# ── Environment ─────────────────────────────────────────────────────────
+typeset -U path PATH
+path=("$HOME/.local/bin" "$HOME/bin" "$HOME/.cargo/bin" "$HOME/go/bin" "$HOME/.deno/bin" "$HOME/.opencode/bin" $path)
+if [[ -x /opt/homebrew/bin/brew ]]; then
+    eval "$(/opt/homebrew/bin/brew shellenv)"
+elif [[ -x /usr/local/bin/brew ]]; then
+    eval "$(/usr/local/bin/brew shellenv)"
+fi
+# Preserve previous /opt installation until a pinned user-local build is installed.
+for nvim_dir in /opt/nvim-macos-x86_64/bin /opt/nvim-macos-arm64/bin /opt/nvim-linux-x86_64/bin /opt/nvim-linux-arm64/bin; do
+    [[ ! -x "$nvim_dir/nvim" ]] || path+=("$nvim_dir")
+done
+unset nvim_dir
+export EDITOR=nvim VISUAL=nvim REACT_EDITOR=nvim
 export GOPATH="$HOME/go"
-PATH="$GOPATH/bin:$PATH"
-# Changes the ulimit limits.
-ulimit -Sn 4096      # Increase open files.
-ulimit -Sl unlimited # Increase max locked memory.
-
-
-
-TMP_LOCAL_RC_FILE="$HOME/.tmp_local_rc"
-if [ -f "$TMP_LOCAL_RC_FILE" ]; then
-  source "$TMP_LOCAL_RC_FILE"
-fi
-
-if command -v pyenv 1>/dev/null 2>&1; then
-  eval "$(pyenv init -)"
-fi
-if command -v pyenv 1>/dev/null 2>&1; then
-  eval "$(pyenv init -)"
-fi
-if [[ "$OSTYPE" == darwin* ]]; then
-  export PATH=/opt/local/bin:/opt/local/sbin:$PATH
-  export PYTHONPATH=/opt/local/Library/Frameworks/Python.framework/Versions/2.7/lib/python2.7/site-packages:/opt/local/lib/python2.7/site-packages:${PYTHONPATH}
-fi
-
-alias vim='nvim'
-
-export PATH="$PATH:/opt/nvim-linux-x86_64/bin"
-if [[ "$OSTYPE" == darwin* ]]; then
-  export PATH="$PATH:/opt/nvim-macos-x86_64/bin"
-fi
-export PATH="$HOME/.deno/bin:$PATH"
-export PATH="$HOME/.opencode/bin:$PATH"
-export PATH="$PATH:$HOME/.local/scripts"
-export PATH="$PATH:$HOME/.cargo/bin"
-
 export DENO_TLS_CA_STORE=system
+alias vim=nvim
 
-bindkey -s ^f "tmux-sessionizer\n"
-bindkey -s '\eh' "tmux-sessionizer -s 0\n"
+# ── Private environment (proxy credentials, tokens, machine-only values) ──
+# Never commit/copy this file. Keep supporting the existing private override.
+[[ ! -r "$HOME/.tmp_local_rc" ]] || source "$HOME/.tmp_local_rc"
+private="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/secrets.zsh"
+[[ ! -r "$private" ]] || source "$private"
+unset private
 
+# ── History and completion ──────────────────────────────────────────────
+HISTFILE="${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history"
+mkdir -p "${HISTFILE:h}"
+HISTSIZE=50000
+SAVEHIST=50000
+setopt SHARE_HISTORY HIST_IGNORE_DUPS HIST_REDUCE_BLANKS AUTO_CD
+autoload -Uz compinit
+compinit
+bindkey -e
+bindkey -s '^f' 'tmux-sessionizer\n'
+bindkey -s '\eh' 'tmux-sessionizer -s 0\n'
 
-
+# ── Prompt and shell plugins ────────────────────────────────────────────
+autoload -Uz colors; colors
+PROMPT='%F{cyan}%~%f %F{green}❯%f '
+for spaceship in /opt/homebrew/share/spaceship-prompt/spaceship.zsh /usr/local/share/spaceship-prompt/spaceship.zsh "$HOME/.antigen/bundles/spaceship-prompt/spaceship-prompt/spaceship.zsh"; do
+    if [[ -r "$spaceship" ]]; then source "$spaceship"; break; fi
+done
+unset spaceship
+for plugin_root in /opt/homebrew/share /usr/local/share /usr/share /usr/share/zsh/plugins; do
+    file="$plugin_root/zsh-autosuggestions/zsh-autosuggestions.zsh"
+    if [[ -r "$file" ]]; then source "$file"; break; fi
+done
+for plugin_root in /opt/homebrew/share /usr/local/share /usr/share /usr/share/zsh/plugins; do
+    file="$plugin_root/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
+    if [[ -r "$file" ]]; then source "$file"; break; fi
+done
+unset plugin_root file

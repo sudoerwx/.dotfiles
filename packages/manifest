@@ -1,0 +1,17 @@
+# module | apt | brew | dnf/yum | pacman
+core|git curl wget ca-certificates tar gzip unzip make ripgrep fd-find fzf|git curl wget ca-certificates gnu-tar gzip unzip make ripgrep fd fzf|git curl wget ca-certificates tar gzip unzip make ripgrep fd-find fzf|git curl wget ca-certificates tar gzip unzip make ripgrep fd fzf
+build|build-essential cmake libssl-dev|cmake openssl|gcc gcc-c++ make cmake openssl-devel|base-devel cmake openssl
+tmux|tmux|tmux|tmux|tmux
+zsh|zsh zsh-autosuggestions zsh-syntax-highlighting|zsh zsh-autosuggestions zsh-syntax-highlighting|zsh zsh-autosuggestions zsh-syntax-highlighting|zsh zsh-autosuggestions zsh-syntax-highlighting
+git|gh|gh|gh|github-cli
+python|python3 python3-pip python3-venv|python|python3 python3-pip|python python-pip
+go|golang-go|go|golang|go
+rust|rustc cargo|rust|rust cargo|rust
+java|default-jdk|openjdk|java-21-openjdk-devel|jdk-openjdk
+clipboard-x11|xclip| |xclip|xclip
+clipboard-wayland|wl-clipboard| |wl-clipboard|wl-clipboard
+fonts|fontconfig| |fontconfig|fontconfig
+embedded| | | |
+kitty|kitty| |kitty|kitty
+review|gh|gh|gh|github-cli
+check|shellcheck|shellcheck|ShellCheck|shellcheck

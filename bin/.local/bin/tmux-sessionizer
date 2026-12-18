@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Project/session picker; no automatic execution of project-local files.
+set -eo pipefail
+config="${XDG_CONFIG_HOME:-$HOME/.config}/tmux-sessionizer/tmux-sessionizer.conf"
+TS_SEARCH_PATHS=("$HOME" "$HOME/projects" "$HOME/playground")
+TS_SESSION_COMMANDS=("smerge .")
+TS_MAX_DEPTH=1
+[[ ! -f "$config" ]] || source "$config"
+private="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/sessionizer.local"
+[[ ! -f "$private" ]] || source "$private"
+command -v tmux >/dev/null || { echo "tmux is required" >&2; exit 1; }
+
+switch_to() {
+    if [[ -n "${TMUX:-}" ]]; then tmux switch-client -t "=$1"; else tmux attach-session -t "=$1"; fi
+}
+select_project() {
+    local entry path depth session
+    while IFS= read -r session; do [[ -z "$session" ]] || printf 'SESSION\t%s\n' "$session"; done < <(tmux list-sessions -F '#{session_name}' 2>/dev/null || true)
+    for entry in "${TS_SEARCH_PATHS[@]}"; do
+        path="$entry"; depth="$TS_MAX_DEPTH"
+        if [[ "$entry" =~ ^(.+):([0-9]+)$ ]]; then path="${BASH_REMATCH[1]}"; depth="${BASH_REMATCH[2]}"; fi
+        [[ -d "$path" ]] || continue
+        while IFS= read -r path; do printf 'PROJECT\t%s\n' "$path"; done < <(find "$path" -mindepth 1 -maxdepth "$depth" -name .git -prune -o -type d -print 2>/dev/null)
+    done
+}
+# A hash makes two different paths with the same name distinct. Existing
+# sessions are reused by canonical path, preserving old session names.
+session_for() {
+    local path="$1" name base suffix existing existing_path
+    while IFS=$'\t' read -r existing existing_path; do
+        if [[ "$existing_path" == "$path" ]]; then printf '%s' "$existing"; return; fi
+    done < <(tmux list-sessions -F "#{session_name}	#{session_path}" 2>/dev/null || true)
+    base="$(basename "$path" | tr -c '[:alnum:]_-\n' '_' | tr -d '\n')"
+    suffix="$(printf '%s' "$path" | cksum | awk '{print $1}')"
+    name="$base-$suffix"
+    printf '%s' "$name"
+}
+auxiliary() {
+    local idx="$1" split="$2" session path target command
+    [[ -n "${TMUX:-}" ]] || { echo "Auxiliary windows require tmux" >&2; exit 1; }
+    [[ "$idx" =~ ^[0-9]+$ && "$idx" -lt "${#TS_SESSION_COMMANDS[@]}" ]] || { echo "Invalid command index" >&2; exit 1; }
+    command="${TS_SESSION_COMMANDS[$idx]}"
+    session="$(tmux display-message -p '#S')"
+    path="$(tmux display-message -p '#{session_path}')"
+    target="=$session:$((69 + idx))"
+    if [[ -n "$split" ]]; then
+        # No persistent pane IDs: tmux owns pane lifecycle.
+        tmux split-window "$split" -c "$path" "$command"
+    elif tmux list-windows -t "=$session" -F '#{window_index}' | grep -Fxq "$((69 + idx))"; then
+        tmux select-window -t "$target"
+    else
+        tmux new-window -t "$target" -c "$path" "$command"
+    fi
+}
+idx="" split="" selected=""
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -s|--session) [[ $# -gt 1 ]] || exit 2; idx="$2"; shift ;;
+        --vsplit) split=-h ;;
+        --hsplit) split=-v ;;
+        -h|--help) echo "tmux-sessionizer [directory] | -s INDEX [--vsplit|--hsplit]"; exit ;;
+        -*) echo "Unknown option: $1" >&2; exit 2 ;;
+        *) selected="$1" ;;
+    esac
+    shift
+done
+if [[ -n "$idx" ]]; then auxiliary "$idx" "$split"; exit; fi
+if [[ -z "$selected" ]]; then
+    command -v fzf >/dev/null || { echo "fzf is required for the picker" >&2; exit 1; }
+    selected="$(select_project | awk '!seen[$0]++' | fzf --delimiter=$'\t' --with-nth=2 --prompt='Projects > ' --header='Existing sessions and project directories')" || exit 0
+    [[ -n "$selected" ]] || exit 0
+    if [[ "$selected" == SESSION$'\t'* ]]; then switch_to "${selected#*$'\t'}"; exit; fi
+    selected="${selected#*$'\t'}"
+fi
+[[ -d "$selected" ]] || { echo "Not a directory: $selected" >&2; exit 1; }
+path="$(cd "$selected" && pwd -P)"
+name="$(session_for "$path")"
+if ! tmux has-session -t "=$name" 2>/dev/null; then
+    tmux new-session -d -s "$name" -c "$path"
+fi
+switch_to "$name"

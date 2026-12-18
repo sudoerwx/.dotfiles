@@ -1,106 +1,31 @@
+local profile = require("core.profile")
+local servers = { "lua_ls" }
+if profile.has("web") then
+    vim.list_extend(servers, { "ts_ls", "eslint", "html", "cssls", "cssmodules_ls", "emmet_ls", "jsonls", "tailwindcss", "angularls", "bashls", "yamlls" })
+end
+if profile.has("embedded") then vim.list_extend(servers, { "clangd", "cmake" }) end
+if profile.has("python") then table.insert(servers, "pyright") end
+if profile.has("go") then table.insert(servers, "gopls") end
+if profile.has("rust") then table.insert(servers, "rust_analyzer") end
+if profile.has("java") then table.insert(servers, "jdtls") end
+
 return {
-    "neovim/nvim-lspconfig",
-    dependencies = {
-        "stevearc/conform.nvim",
-        "williamboman/mason.nvim",
-        "williamboman/mason-lspconfig.nvim",
-        "L3MON4D3/LuaSnip",
-        "j-hui/fidget.nvim",
+    {
+        "mason-org/mason.nvim",
+        opts = {},
     },
-
-    config = function()
-
-        require("fidget").setup({
-            notification = {      -- NOTE: you're missing this outer table
-                window = {
-                    winblend = 0, -- NOTE: it's winblend, not blend
-                },
-            },
-        })
-
-        require("mason").setup()
-
-        local clangd_drivers = {
-            -- Standard PlatformIO installation.
-            vim.env.HOME .. "/.platformio/packages/toolchain-*/bin/*",
-            -- Project-local PlatformIO installations under the home directory.
-            vim.env.HOME .. "/**/.pio-core/packages/toolchain-*/bin/*",
-        }
-
-        vim.lsp.config("clangd", {
-            cmd = {
-                vim.fn.stdpath("data") .. "/mason/bin/clangd",
-                "--background-index",
-                "--query-driver=" .. table.concat(clangd_drivers, ","),
-            },
-        })
-
-        require("mason-lspconfig").setup({
-            ensure_installed = {
-                "clangd",
-                "lua_ls",
-                "rust_analyzer",
-                "gopls",
-                "html",
-                "cssls",
-                "cssmodules_ls",
-                "eslint",
-                "emmet_ls",
-                "jsonls",
-                "vimls",
-                "ts_ls",
-                "jdtls",
-                "angularls",
-                "tailwindcss",
-                -- 'shellcheck',
-                -- 'misspell',
-                -- "emmet-ls",
-                -- "eslint_d",
-                -- "prettierd",
-            },
-        })
-
-
-        vim.lsp.config('ts_ls', {
-            settings = {
-                tsserver_file_preferences = {
-                    includeInlayParameterNameHints = 'all',
-                },
-                editor = { suggest = { showSnippets = false } }
-                -- tsserver_format_enable = false
-            }
-        })
-
-        vim.lsp.config('lua_ls', {
-
-            settings = {
-                Lua = {
-                    runtime = { version = "Lua 5.1" },
-                    diagnostics = {
-                        globals = { "bit", "vim", "it", "describe", "before_each", "after_each" },
-                    }
-                }
-            }
-
-        })
-
-        vim.diagnostic.config({
-            virtual_text = {
-                -- severity = { vim.diagnostic.severity.ERROR, vim.diagnostic.severity.WARN },
-                source = "always", -- Or "if_many"
-            },
-            signs = true,
-            underline = true,
-            update_in_insert = true,
-            severity_sort = true,
-            float = {
-                focusable = false,
-                style = "minimal",
-                -- border = "rounded",
-                source = "always",
-                header = "",
-                prefix = "",
-            },
-        })
-    end
+    {
+        "mason-org/mason-lspconfig.nvim",
+        dependencies = { "mason-org/mason.nvim", "neovim/nvim-lspconfig", "saghen/blink.cmp" },
+        config = function()
+            vim.lsp.config("*", { capabilities = require("blink.cmp").get_lsp_capabilities() })
+            -- Copilot is exclusively controlled by the selected AI profile,
+            -- including machines where the old language server is installed.
+            require("mason-lspconfig").setup({
+                ensure_installed = servers,
+                automatic_enable = { exclude = { "copilot" } },
+            })
+            require("core.tools").setup()
+        end,
+    },
 }

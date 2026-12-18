@@ -1,122 +1,40 @@
 return {
     "nvim-telescope/telescope.nvim",
-    tag = "0.1.5",
+    version = "v0.2.2",
     dependencies = {
         "nvim-lua/plenary.nvim",
-        { 'nvim-telescope/telescope-fzf-native.nvim', build = 'make' },
+        { "nvim-telescope/telescope-fzf-native.nvim", build = "make", cond = function() return vim.fn.executable("make") == 1 end },
     },
     config = function()
-        local file_ignore_patterns = {
-            "yarn%.lock",
-            "^node_modules/",
-            "/node_modules/",
-            "^raycast/",
-            "/raycast/",
-            "^dist/",
-            "/dist/",
-            "%.next",
-            "%.git/",
-            "%.gitlab/",
-            "^build/",
-            "/build/",
-            "^target/",
-            "/target/",
-            "package%-lock%.json",
-            "swagger.*ui.*"
-        }
-
-        local file_ignore_patterns_grep = {
-            "yarn%.lock",
-            "^node_modules/",
-            "/node_modules/",
-            "^raycast/",
-            "/raycast/",
-            "^dist/",
-            "/dist/",
-            "%.next",
-            "%.git/",
-            "%.gitlab/",
-            "^build/",
-            "/build/",
-            "^target/",
-            "/target/",
-            "package%-lock%.json",
-            "swagger.*ui.*",
-            "%.png",
-            "%.jpg",
-            "%.jpeg",
-            "%.gif",
-            "%.webp",
-            "%.svg",
-            "%.ico",
-            "%.bmp",
-            "%.tiff",
-            "%.webm",
-            "%.mp4",
-            "%.mkv",
-            "%.avi",
-            "%.mov",
-            "%.flv",
-            "%.wmv",
-            "%.mp3",
-            "%.wav",
-            "%.ogg",
-        }
-        require('telescope').setup({
-            extensions = {
-                fzf = {
-                    fuzzy = true,                   -- false will only do exact matching
-                    override_generic_sorter = true, -- override the generic sorter
-                    override_file_sorter = true,    -- override the file sorter
-                    case_mode = "smart_case",       -- or "ignore_case" or "respect_case"
-                    -- the default case_mode is "smart_case"
-                }
-            },
+        local telescope = require("telescope")
+        local builtin = require("telescope.builtin")
+        telescope.setup({
             defaults = {
-                preview = {
-                  treesitter = false,
-                },
-                layout_strategy = 'vertical'
-                -- layout_config = {
-                --     vertical = { width = 0.9 }
-                --     -- other layout configuration here
-                -- },
-                -- other defaults configuration here
+                layout_strategy = "vertical",
+                preview = { treesitter = false },
+                file_ignore_patterns = { "^%.git/", "/%.git/", "node_modules/", "%.next/", "dist/", "target/" },
             },
-
+            pickers = { find_files = { hidden = true }, live_grep = { additional_args = { "--hidden", "--glob", "!.git/**" } } },
         })
-        local builtin = require('telescope.builtin')
-
-        vim.keymap.set('n', '<leader>fw', function()
-            builtin.grep_string({
-                search = vim.fn.input("Grep For > "),
-                additional_args = { "--hidden" },
-
-                file_ignore_patterns = file_ignore_patterns_grep,
-            })
-        end, {})
-        vim.keymap.set('n', '<leader>ff', function()
-            builtin.find_files({
-                hidden = true,
-
-                file_ignore_patterns = file_ignore_patterns,
-            })
-        end, {})
-        vim.keymap.set('n', '<leader>fg', function()
-            builtin.live_grep({
-                additional_args = { "--hidden" },
-                file_ignore_patterns = file_ignore_patterns_grep,
-            })
-        end, {})
-        vim.keymap.set('n', '<leader>fb', builtin.current_buffer_fuzzy_find, {})
-        vim.keymap.set('n', '<leader>fh', builtin.help_tags, {})
-        vim.keymap.set('n', '<leader>fr', builtin.resume, {})
-        vim.keymap.set('n', '<leader>fd', builtin.diagnostics, {})
-        vim.keymap.set('n', '<leader>fk', builtin.keymaps, {})
-        vim.keymap.set('n', '<leader>fc', builtin.commands, {})
-        vim.keymap.set('n', '<leader>fp', builtin.pickers, {})
-        vim.keymap.set('n', '<leader>f<leader>', builtin.builtin, {})
-        vim.keymap.set('n', '<C-p>', builtin.oldfiles, {})
-        require('telescope').load_extension('fzf')
-    end
+        -- Native sorter is an acceleration only, not a startup requirement.
+        pcall(telescope.load_extension, "fzf")
+        local mappings = {
+            ff = { builtin.find_files, "Find files" },
+            fg = { builtin.live_grep, "Grep project" },
+            fw = { builtin.grep_string, "Grep word/selection" },
+            fb = { builtin.current_buffer_fuzzy_find, "Search buffer" },
+            fo = { builtin.buffers, "Open buffers" },
+            fh = { builtin.help_tags, "Help tags" },
+            fr = { builtin.resume, "Resume picker" },
+            fd = { builtin.diagnostics, "Workspace diagnostics" },
+            fk = { builtin.keymaps, "Keymaps" },
+            fc = { builtin.commands, "Commands" },
+            fp = { builtin.pickers, "Previous pickers" },
+            fs = { builtin.lsp_document_symbols, "Document symbols" },
+            fS = { builtin.lsp_dynamic_workspace_symbols, "Workspace symbols" },
+            ["f<leader>"] = { builtin.builtin, "All pickers" },
+        }
+        for key, item in pairs(mappings) do vim.keymap.set("n", "<leader>" .. key, item[1], { desc = item[2] }) end
+        vim.keymap.set("n", "<C-p>", builtin.oldfiles, { desc = "Recent files" })
+    end,
 }
