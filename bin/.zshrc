@@ -15,6 +15,7 @@ export EDITOR=nvim VISUAL=nvim REACT_EDITOR=nvim
 export GOPATH="$HOME/go"
 export DENO_TLS_CA_STORE=system
 alias vim=nvim
+alias gc='git commit --verbose'
 
 # ── Private environment (proxy credentials, tokens, machine-only values) ──
 # Never commit/copy this file. Keep supporting the existing private override.
@@ -22,6 +23,19 @@ alias vim=nvim
 private="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/secrets.zsh"
 [[ ! -r "$private" ]] || source "$private"
 unset private
+
+# Load ForGit before compinit so its Git subcommand can register completions.
+for forgit_dir in "${XDG_DATA_HOME:-$HOME/.local/share}/forgit" \
+    "${HOMEBREW_PREFIX:-/usr/local}/share/forgit" \
+    /usr/share/zsh/plugins/forgit /usr/share/forgit \
+    "$HOME/.antigen/bundles/wfxr/forgit-main"; do
+    [[ -r "$forgit_dir/forgit.plugin.zsh" ]] || continue
+    [[ ! -x "$forgit_dir/bin/git-forgit" ]] || path=("$forgit_dir/bin" $path)
+    [[ ! -r "$forgit_dir/completions/_git-forgit" ]] || fpath=("$forgit_dir/completions" $fpath)
+    source "$forgit_dir/forgit.plugin.zsh"
+    break
+done
+unset forgit_dir
 
 # ── History and completion ──────────────────────────────────────────────
 HISTFILE="${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history"
