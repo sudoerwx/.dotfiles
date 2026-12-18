@@ -186,6 +186,31 @@ install_wsl_java() {
     link_executable "$target/bin/java" java
     link_executable "$target/bin/javac" javac
 }
+install_tmux_meter() (
+    set -e
+    has tmux-mem-cpu-load && return 0
+    local revision=6549a6cf2f4d33dd698a91c08c7d476b5d5ae08e
+    local checksum=c4af02614d5e73f97bd82c65af61b31c6b2ecbfa7b70ea3bada6b796557d763e
+    local url="https://codeload.github.com/thewtex/tmux-mem-cpu-load/tar.gz/$revision"
+    local stage target="$LOCAL_BIN/tmux-mem-cpu-load"
+
+    if (( DRY )); then
+        log "[dry-run] download and verify $url, build with CMake, and install $target"
+        return
+    fi
+    mkdir -p "$LOCAL_BIN"
+    stage="$(mktemp -d "$LOCAL_BIN/.tmux-meter.XXXXXX")"
+    trap 'rm -rf -- "$stage"' EXIT
+    curl -fsSL --retry 2 "$url" -o "$stage/source.tar.gz"
+    sha256_verify "$stage/source.tar.gz" "$checksum"
+    mkdir "$stage/source"
+    tar -xzf "$stage/source.tar.gz" --strip-components=1 -C "$stage/source"
+    cmake -S "$stage/source" -B "$stage/build" -DBUILD_TESTING=OFF
+    cmake --build "$stage/build"
+    "$stage/build/tmux-mem-cpu-load" --interval 1
+    ln "$stage/build/tmux-mem-cpu-load" "$target" || [[ -f "$target" && -x "$target" ]]
+)
+
 install_treesitter() {
     if has tree-sitter && tree-sitter --version | grep -Eq 'tree-sitter 0\.(2[6-9]|[3-9][0-9])\.'; then return; fi
     local platform=linux

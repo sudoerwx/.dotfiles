@@ -85,6 +85,7 @@ for m in "${SELECTED[@]}"; do
     case "$m" in web|web-tools|copilot|codex|opencode|deno) add node ;; embedded) add build ;; review) add git ;; esac
     [[ "$m" != opencode ]] || add codex
 done
+if contains tmux "${SELECTED[@]}" && ! has tmux-mem-cpu-load; then add build; fi
 if [[ "$OS" == linux ]]; then
     if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then add clipboard-wayland
     elif [[ -n "${DISPLAY:-}" ]]; then add clipboard-x11; fi
@@ -98,6 +99,7 @@ log "Modules: ${SELECTED[*]}"
 log "Package plan:"; packages_for | sed 's/^/  /'
 confirm "Proceed with this plan?" || exit 0
 install_packages
+if contains tmux "${SELECTED[@]}"; then install_tmux_meter; fi
 if [[ "$OS" == wsl && "$PM" == apt ]] && contains java "${SELECTED[@]}"; then install_wsl_java; fi
 if contains node "${SELECTED[@]}"; then install_node; fi
 if contains neovim "${SELECTED[@]}"; then install_treesitter; install_nvim; fi
