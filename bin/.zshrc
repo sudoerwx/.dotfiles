@@ -44,17 +44,25 @@ setopt SHARE_HISTORY HIST_IGNORE_DUPS HIST_REDUCE_BLANKS AUTO_CD
 autoload -Uz compinit
 compinit
 
-# Load Git aliases before ForGit so its interactive shortcuts take precedence.
+# Load existing Oh My Zsh plugins before ForGit so its shortcuts take precedence.
+export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+[[ ! -r "$NVM_DIR/nvm.sh" ]] || source "$NVM_DIR/nvm.sh"
+[[ ! -r "$NVM_DIR/bash_completion" ]] || source "$NVM_DIR/bash_completion"
+
 for omz_dir in "${ZSH:-$HOME/.oh-my-zsh}" "$HOME/.antigen/bundles/robbyrussell/oh-my-zsh"; do
     [[ -r "$omz_dir/plugins/git/git.plugin.zsh" ]] || continue
     autoload -Uz add-zsh-hook
     for omz_lib in async_prompt clipboard git; do
         [[ ! -r "$omz_dir/lib/$omz_lib.zsh" ]] || source "$omz_dir/lib/$omz_lib.zsh"
     done
-    source "$omz_dir/plugins/git/git.plugin.zsh"
+    ZSH="$omz_dir"
+    for omz_plugin in git npm pip bundler command-not-found; do
+        omz_file="$omz_dir/plugins/$omz_plugin/$omz_plugin.plugin.zsh"
+        [[ ! -r "$omz_file" ]] || source "$omz_file"
+    done
     break
 done
-unset omz_dir omz_lib
+unset omz_dir omz_lib omz_plugin omz_file
 [[ ! -r "$forgit_dir/forgit.plugin.zsh" ]] || source "$forgit_dir/forgit.plugin.zsh"
 unset forgit_dir
 
@@ -65,15 +73,18 @@ bindkey -s '\eh' 'tmux-sessionizer -s 0\n'
 # ── Prompt and shell plugins ────────────────────────────────────────────
 autoload -Uz colors; colors
 PROMPT='%F{cyan}%~%f %F{green}❯%f '
+# Render these sections directly so the prompt does not depend on worker results.
+: "${SPACESHIP_GIT_ASYNC:=false}"
+: "${SPACESHIP_NODE_ASYNC:=false}"
 for spaceship in /opt/homebrew/share/spaceship-prompt/spaceship.zsh /usr/local/share/spaceship-prompt/spaceship.zsh "$HOME/.antigen/bundles/spaceship-prompt/spaceship-prompt/spaceship.zsh"; do
     if [[ -r "$spaceship" ]]; then source "$spaceship"; break; fi
 done
 unset spaceship
-for plugin_root in /opt/homebrew/share /usr/local/share /usr/share /usr/share/zsh/plugins; do
+for plugin_root in /opt/homebrew/share /usr/local/share /usr/share /usr/share/zsh/plugins "$HOME/.antigen/bundles/zsh-users"; do
     file="$plugin_root/zsh-autosuggestions/zsh-autosuggestions.zsh"
     if [[ -r "$file" ]]; then source "$file"; break; fi
 done
-for plugin_root in /opt/homebrew/share /usr/local/share /usr/share /usr/share/zsh/plugins; do
+for plugin_root in /opt/homebrew/share /usr/local/share /usr/share /usr/share/zsh/plugins "$HOME/.antigen/bundles/zsh-users"; do
     file="$plugin_root/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
     if [[ -r "$file" ]]; then source "$file"; break; fi
 done
