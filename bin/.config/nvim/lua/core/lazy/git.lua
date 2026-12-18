@@ -44,6 +44,7 @@ return {
         keys = {
             { "<leader>gpl", "<cmd>Octo pr list<cr>", desc = "PRs: list" },
             { "<leader>gpo", ":Octo pr edit ", desc = "PR: open by number" },
+            { "<leader>gpb", "<cmd>Octo review browse<cr>", desc = "PR: browse changed files" },
             { "<leader>gpr", "<cmd>Octo review start<cr>", desc = "PR: start review" },
             { "<leader>gpc", "<cmd>Octo review comments<cr>", desc = "PR: pending comments" },
             { "<leader>gpe", "<cmd>Octo review close<cr>", desc = "PR: close review" },

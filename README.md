@@ -86,14 +86,21 @@ the one-way source of truth. No credentials are in the lockfile.
 | Ctrl-n | Neo-tree: project tree |
 | Space ff / fg | Telescope find / grep |
 | Space fo / fb | Telescope buffers / buffer search |
+| Space fk | Search active keymaps in Telescope |
 | Space fs / fS | LSP document / workspace symbols |
 | Alt-h/t/n/s | Dvorak Harpoon slots |
 | Space u | Native undo tree |
 | Space q | Diagnostics location list |
 | [d / ]d | Previous / next diagnostic |
+| Space cd | Diagnostics at the cursor |
+| grn / gra / grr | Native LSP rename, code actions, references |
+| gri / grt / gO | Native LSP implementations, type definition, document symbols |
 | Space == | Conform format |
 | Space cn | Generate documentation |
-| Space ws | Save without autocmds |
+| Space ws | Save without autocmds (previously Ctrl-a) |
+| Space tw | Toggle line wrapping |
+| Shift-h / Shift-l | Previous / next buffer |
+| Alt-q | Close buffer, with a prompt for unsaved changes |
 | Space | Which-key discovery |
 
 Native 0.13 experiments: try `nvim --clean .` for the new built-in directory
@@ -106,22 +113,24 @@ features, not additional plugin dependencies. Oil and the tree remain available.
 Normal Git CLI workflow is unchanged. Space gb opens Fugitive blame; Space gt
 opens the time machine; Space gn opens Neogit; Space gd opens Diffview;
 Space gD prompts for a revision/range (e.g. `origin/main...HEAD`).
-Space gh opens file history and [h / ]h navigate Git hunks.
+Space gh opens file history and [h / ]h navigate Git hunks. Space gP previews
+a hunk, Space gs stages it, Space gB shows the line blame, and Space gg opens
+Fugitive status.
 
 With the `review` component and an authenticated approved GitHub CLI:
 
-1. Space gpl lists PRs in Telescope; Space gpo opens a specific PR number.
-2. Space gpr starts an Octo review. Use Octo's review buffer actions to add
-   and inspect comments; Space gpc lists pending review comments.
-3. `:Octo review submit` submits only when you choose it.
-4. `:PRDiff 123` (Space gpf) retrieves a read-only PR diff in Neovim.
-   For AI help, open chat (Space at), select only the relevant diff hunk and
-   add it with Space aa. Ask for concrete defects, locations, suggested tests
-   and confidence, rather than automatic approval or submission.
-5. Review agent-produced changes with Space ar / Space aR.
-
-No review is automatically submitted and no diff is automatically sent to AI.
-Use only the AI provider approved for that repository.
+1. Space gpl lists PRs in Telescope. Space gpo opens a PR by number.
+2. From the PR, use Space gpb to browse changed files. Use ]q / [q to move
+   between files and Space gpe to close the review view.
+3. To leave inline feedback, start a pending review with Space gpr, or use
+   `:Octo review resume` for an existing one. In the diff, Space ca adds a
+   comment to the current line or visual selection. Space gpc shows comments
+   in the pending review. Use `:Octo review submit` to open the submission form.
+4. For a unified diff, use `:PRDiff 123` (Space gpf). To ask AI about a hunk,
+   open chat (Space at), select the hunk, press Space aa, and write the question
+   in chat. Use the AI provider approved for the repository.
+5. For local agent changes, use Space ar for the working tree or Space aR
+   for your branch diff.
 
 ### AI
 
@@ -146,17 +155,42 @@ actions; Space aa adds a visual selection. No API keys in the repo. Use
 
 ### Debugging and testing
 
-F8 continues, F10 steps over, F11 steps into, F12 steps out. Space b/B toggles
-a breakpoint/conditional breakpoint. Space vu toggles DAP UI, vr REPL, ve
-evaluates an expression and vt terminates. The standard `.vscode/launch.json`
-is read by nvim-dap when applicable. Node/Next.js attach configurations
-target a running debug-enabled program; browser attach uses an explicitly
-started local browser debug session. Start the relevant application yourself.
-Mason installs JS, Python, Go and C/C++/Rust adapters for selected profiles;
-other known adapters can be installed on demand. Some projects still need
-their own launch configuration. Neotest supports selected Jest, Python and
-Go profiles via Space tr/ts/td/ta/tv/to. Test adapters and language-specific
-live DAP sessions must be validated on a network-enabled installation.
+Use Space b to toggle a breakpoint or Space B for a conditional breakpoint.
+F8 starts or continues, F10 steps over, F11 steps into, and F12 steps out.
+Space vu toggles DAP UI, Space vr toggles the REPL, Space ve evaluates the
+expression at the cursor or selection, and Space vt terminates the session.
+
+- **Launch a program.** Start Neovim at the project root, set a breakpoint,
+  and choose a launch target with F8. JavaScript can launch the current file,
+  Python can use an activated virtualenv, Go can launch a module or debug a
+  test, and CodeLLDB prompts for a compiled executable.
+- **Attach to Node.** Run a local process with `--inspect` or `--inspect-brk`,
+  then choose **Node/Next.js: attach to port 9229**. Project-specific settings,
+  including TypeScript launches and source mappings, can go in
+  `.vscode/launch.json`. Browser attach expects a local Chrome debugging session
+  on port 9222.
+- **Install an adapter.** Use `:DapInstall` and tab completion, for example
+  `:DapInstall python`, `:DapInstall delve` or `:DapInstall codelldb`. Mason
+  loads known installed adapters. Use `:DotfilesTools` for the selected
+  components and `:DapShowLog` if a session fails.
+- **Run tests.** Space tr runs the nearest test, ts runs the file, ta runs the
+  project, td debugs the nearest test, tv opens the summary, and to opens test
+  output. Neotest adapters are selected with the web, Python and Go components.
+
+### Java language server
+
+For a 404 from Mason's JDT LS download, try `:MasonUpdate` first. If the
+registry still points to an unavailable snapshot, use the corresponding
+[Eclipse JDT LS milestone](https://download.eclipse.org/justj/?file=jdtls%2Fmilestones).
+Verify the archive against its published SHA-256. The failing 1.64.0 snapshot
+used the build timestamp from 1.63.0. The 1.64.0 milestone is build `202612071418`.
+
+If the server needs a different Java runtime from your projects, set it in
+`$XDG_CONFIG_HOME/dotfiles/secrets.lua` (default XDG_CONFIG_HOME is `~/.config`):
+
+```lua
+vim.lsp.config("jdtls", { cmd_env = { JAVA_HOME = "/path/to/jdk" } })
+```
 
 ## Private files and identity
 

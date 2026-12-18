@@ -2,9 +2,10 @@ local profile = require("core.profile")
 local web_filetypes = { "javascript", "javascriptreact", "typescript", "typescriptreact" }
 
 local function setup_js(dap)
+    local host = "127.0.0.1"
     local adapter = {
-        type = "server", host = "127.0.0.1", port = "${port}",
-        executable = { command = "js-debug-adapter", args = { "${port}" } },
+        type = "server", host = host, port = "${port}",
+        executable = { command = "js-debug-adapter", args = { "${port}", host } },
     }
     for _, name in ipairs({ "pwa-node", "pwa-chrome", "node", "chrome" }) do dap.adapters[name] = adapter end
     for _, ft in ipairs(web_filetypes) do
