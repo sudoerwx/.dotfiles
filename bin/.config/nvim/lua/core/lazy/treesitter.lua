@@ -16,8 +16,8 @@ return {
                 local ok, loaded = pcall(vim.treesitter.language.add, language)
                 if not ok or not loaded then return end
                 -- Installed parsers can outlive the queries they were built for.
-                local query_ok = pcall(vim.treesitter.query.get, language, "highlights")
-                if not query_ok then
+                local query_ok, highlights = pcall(vim.treesitter.query.get, language, "highlights")
+                if not query_ok or not highlights then
                     vim.bo[event.buf].syntax = event.match
                     return
                 end
