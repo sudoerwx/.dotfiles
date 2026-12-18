@@ -37,40 +37,42 @@ for forgit_dir in "${XDG_DATA_HOME:-$HOME/.local/share}/forgit" \
     break
 done
 
-# ── History and completion ──────────────────────────────────────────────
+# ── Shell framework, history, and completion ──────────────────────────────
+export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+[[ ! -r "$NVM_DIR/nvm.sh" ]] || source "$NVM_DIR/nvm.sh"
+
+for omz_dir in "${ZSH:-$HOME/.oh-my-zsh}" "$HOME/.antigen/bundles/robbyrussell/oh-my-zsh" "$dotfiles_zsh_plugins/ohmyzsh"; do
+    [[ -r "$omz_dir/oh-my-zsh.sh" ]] || continue
+    export ZSH="$omz_dir"
+    plugins=(npm git bundler pip command-not-found)
+    ZSH_THEME=""
+    zstyle ':omz:update' mode disabled
+    source "$ZSH/oh-my-zsh.sh"
+    break
+done
+if [[ ! -r "$omz_dir/oh-my-zsh.sh" ]]; then
+    autoload -Uz compinit
+    compinit
+    bindkey -e
+fi
+unset omz_dir
+
 HISTFILE="${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history"
 mkdir -p "${HISTFILE:h}"
 HISTSIZE=50000
 SAVEHIST=50000
 setopt SHARE_HISTORY HIST_IGNORE_DUPS HIST_REDUCE_BLANKS AUTO_CD
-autoload -Uz compinit
-compinit
 
-# Load existing Oh My Zsh plugins before ForGit so its shortcuts take precedence.
-export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
-[[ ! -r "$NVM_DIR/nvm.sh" ]] || source "$NVM_DIR/nvm.sh"
 [[ ! -r "$NVM_DIR/bash_completion" ]] || source "$NVM_DIR/bash_completion"
-
-for omz_dir in "${ZSH:-$HOME/.oh-my-zsh}" "$HOME/.antigen/bundles/robbyrussell/oh-my-zsh" "$dotfiles_zsh_plugins/ohmyzsh"; do
-    [[ -r "$omz_dir/plugins/git/git.plugin.zsh" ]] || continue
-    autoload -Uz add-zsh-hook
-    for omz_lib in async_prompt clipboard git; do
-        [[ ! -r "$omz_dir/lib/$omz_lib.zsh" ]] || source "$omz_dir/lib/$omz_lib.zsh"
-    done
-    ZSH="$omz_dir"
-    for omz_plugin in git npm pip bundler command-not-found; do
-        omz_file="$omz_dir/plugins/$omz_plugin/$omz_plugin.plugin.zsh"
-        [[ ! -r "$omz_file" ]] || source "$omz_file"
-    done
-    break
-done
-unset omz_dir omz_lib omz_plugin omz_file
+# ForGit shortcuts take precedence over the stock Git aliases.
 [[ ! -r "$forgit_dir/forgit.plugin.zsh" ]] || source "$forgit_dir/forgit.plugin.zsh"
 unset forgit_dir
 
-bindkey -e
 bindkey -s '^f' 'tmux-sessionizer\n'
 bindkey -s '\eh' 'tmux-sessionizer -s 0\n'
+bindkey -s '\et' 'tmux-sessionizer -s 1\n'
+bindkey -s '\en' 'tmux-sessionizer -s 2\n'
+bindkey -s '\es' 'tmux-sessionizer -s 3\n'
 
 # ── Prompt and shell plugins ────────────────────────────────────────────
 autoload -Uz colors; colors

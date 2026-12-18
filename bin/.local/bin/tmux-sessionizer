@@ -3,7 +3,8 @@
 set -eo pipefail
 config="${XDG_CONFIG_HOME:-$HOME/.config}/tmux-sessionizer/tmux-sessionizer.conf"
 TS_SEARCH_PATHS=("$HOME" "$HOME/projects" "$HOME/playground")
-TS_SESSION_COMMANDS=("smerge .")
+TS_SESSION_COMMANDS=()
+TS_SESSION_WINDOW_NAMES=()
 TS_MAX_DEPTH=1
 [[ ! -f "$config" ]] || source "$config"
 private="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/sessionizer.local"
@@ -37,17 +38,30 @@ session_for() {
     printf '%s' "$name"
 }
 auxiliary() {
-    local idx="$1" split="$2" session path target command
+    local idx="$1" split="$2" session path target command window_name window_id
     [[ -n "${TMUX:-}" ]] || { echo "Auxiliary windows require tmux" >&2; exit 1; }
     [[ "$idx" =~ ^[0-9]+$ && "$idx" -lt "${#TS_SESSION_COMMANDS[@]}" ]] || { echo "Invalid command index" >&2; exit 1; }
     command="${TS_SESSION_COMMANDS[$idx]}"
-    session="$(tmux display-message -p '#S')"
+    if [[ -z "$command" ]]; then
+        printf 'No command configured for slot %s. Set TS_SESSION_COMMANDS[%s] in %s.\n' "$idx" "$idx" "$private" >&2
+        return 1
+    fi
+    session="$(tmux display-message -p '#{session_id}')"
     path="$(tmux display-message -p '#{session_path}')"
-    target="=$session:$((69 + idx))"
+    target="$session:$((69 + idx))"
+    window_name="${TS_SESSION_WINDOW_NAMES[$idx]:-}"
     if [[ -n "$split" ]]; then
         # No persistent pane IDs: tmux owns pane lifecycle.
         tmux split-window "$split" -c "$path" "$command"
-    elif tmux list-windows -t "=$session" -F '#{window_index}' | grep -Fxq "$((69 + idx))"; then
+    elif [[ -n "$window_name" ]]; then
+        window_id="$(tmux list-windows -t "$session" -F "#{window_id}	#{window_name}" |
+            awk -F '\t' -v name="$window_name" '$2 == name { print $1; exit }')"
+        if [[ -n "$window_id" ]]; then
+            tmux select-window -t "$session:$window_id"
+        else
+            tmux new-window -t "$session:" -n "$window_name" -c "$path" "$command"
+        fi
+    elif tmux list-windows -t "$session" -F '#{window_index}' | grep -Fxq "$((69 + idx))"; then
         tmux select-window -t "$target"
     else
         tmux new-window -t "$target" -c "$path" "$command"

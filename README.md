@@ -137,6 +137,16 @@ With the `review` component and an authenticated approved GitHub CLI:
 
 ### AI
 
+Inside tmux, Alt+h (Esc then h) opens or returns to the current project's
+OpenCode window. On a fresh personal machine, install OpenCode with
+`./run --profile personal --only opencode` and deploy the shortcut with
+`./dev-env --only zsh,sessionizer`.
+Alt+t, Alt+n, and Alt+s echo placeholders for slots 1, 2, and 3. To replace
+a placeholder on one machine, set `TS_SESSION_COMMANDS[1]='your-command'` in
+`$XDG_CONFIG_HOME/dotfiles/sessionizer.local` (default
+`~/.config/dotfiles/sessionizer.local`). The Esc-then-letter sequences work too.
+
+
 - **Personal**: Codex ACP for chat and inline editing; sign in using the
   ChatGPT account. Space ac opens the Codex CLI inside Neovim; Space aC sends
   a task while retaining the current editor buffer. The CLI session lives
