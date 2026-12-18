@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# One tmux session per Git worktree. Compatible with Bash 3.2.
+set -eo pipefail
+
+usage() {
+    cat <<'HELP'
+wt                                 Pick a worktree in fzf
+wt list                            Show Git's worktree list
+wt new [--env FILE]... [--deps] [--no-switch] BRANCH [BASE]
+                                   Create a sibling checkout from BASE (default HEAD)
+HELP
+}
+fail() { printf 'wt: %s\n' "$*" >&2; exit 1; }
+
+open_tree() {
+    exec "$(dirname "$0")/tmux-sessionizer" "$1"
+}
+
+pick_tree() {
+    local field choice
+    local -a trees
+    trees=()
+    while IFS= read -r -d '' field; do
+        case "$field" in
+            'worktree '*) path="${field#worktree }" ;;
+            'branch '*|detached)
+                [[ -d "$path" ]] && trees+=("$path")
+                ;;
+        esac
+    done < <(git worktree list --porcelain -z)
+    [[ ${#trees[@]} -gt 0 ]] || fail "No available worktrees"
+    choice="$(printf '%s\n' "${trees[@]}" | fzf --prompt='Worktree > ')" || {
+        [[ $? == 130 ]] && exit 0
+        fail "Could not select a worktree"
+    }
+    open_tree "$choice"
+}
+
+check_env() {
+    local root="$1" file="$2" dir
+    case "${file##*/}" in
+        .env|.env.*) ;;
+        *) fail "Expected .env or .env.*" ;;
+    esac
+    case "/$file/" in
+        *//*|*/../*|*/./*) fail "Use a repository-relative path without dot components" ;;
+    esac
+    dir="$(dirname "$file")"
+    while [[ "$dir" != . ]]; do
+        [[ ! -L "$root/$dir" ]] || fail "Refusing symlink directory: $dir"
+        dir="$(dirname "$dir")"
+    done
+    [[ ! -L "$root/$file" ]] || fail "Refusing symlink: $file"
+    if git -C "$root" --literal-pathspecs ls-files --error-unmatch -- "$file" >/dev/null 2>&1; then
+        fail "Refusing tracked file: $file"
+    fi
+    git -C "$root" check-ignore -q -- "$file" || fail "File must be ignored in both trees: $file"
+}
+
+install_deps() (
+    cd "$1"
+    local -a managers
+    managers=()
+    [[ ! -f package-lock.json && ! -f npm-shrinkwrap.json ]] || managers+=(npm)
+    [[ ! -f pnpm-lock.yaml ]] || managers+=(pnpm)
+    [[ ! -f yarn.lock ]] || managers+=(yarn)
+    [[ ! -f bun.lock && ! -f bun.lockb ]] || managers+=(bun)
+    [[ ${#managers[@]} == 1 ]] || fail "Expected one supported lockfile family. Run the project install manually."
+    case "${managers[0]}" in
+        npm) npm ci --prefer-offline ;;
+        pnpm) pnpm install --frozen-lockfile --prefer-offline ;;
+        yarn)
+            case "$(yarn --version)" in
+                1.*) yarn install --frozen-lockfile --prefer-offline ;;
+                *) yarn install --immutable ;;
+            esac ;;
+        bun) bun install --frozen-lockfile ;;
+    esac
+)
+
+case "${1:-}" in
+    -h|--help) usage; exit ;;
+    list) exec git worktree list ;;
+    '') pick_tree ;;
+    new) shift ;;
+    *) usage >&2; exit 2 ;;
+esac
+
+env_files=()
+deps=0
+switch=1
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --env) [[ $# -ge 2 ]] || fail "Missing environment filename"
+            env_files+=("$2")
+            shift ;;
+        --deps) deps=1 ;;
+        --no-switch) switch=0 ;;
+        -*) fail "Unknown option: $1" ;;
+        *) break ;;
+    esac
+    shift
+done
+[[ $# -ge 1 && $# -le 2 ]] || fail "Expected BRANCH [BASE]"
+branch="$1"
+git check-ref-format --branch "$branch" >/dev/null
+base="$(git rev-parse --verify --end-of-options "${2:-HEAD}^{commit}")"
+source_tree="$(git rev-parse --show-toplevel)"
+for file in "${env_files[@]}"; do
+    check_env "$source_tree" "$file"
+    [[ -f "$source_tree/$file" ]] || fail "Missing source file: $file"
+done
+
+# Anchor siblings at the main checkout even when invoked from a feature tree.
+IFS= read -r -d '' first < <(git worktree list --porcelain -z)
+main="${first#worktree }"
+target="$(dirname "$main")/${main##*/}-${branch//\//-}"
+[[ ! -e "$target" && ! -L "$target" ]] || fail "Path already exists: $target"
+git worktree add -b "$branch" "$target" "$base"
+printf 'Created %s\n' "$target"
+
+# Run package lifecycle scripts before copying local environment files.
+if (( deps )); then install_deps "$target"; fi
+for file in "${env_files[@]}"; do
+    check_env "$target" "$file"
+    [[ ! -e "$target/$file" ]] || fail "Destination exists: $file"
+done
+for file in "${env_files[@]}"; do
+    (
+        umask 077
+        set -C
+        mkdir -p "$(dirname "$target/$file")"
+        cat "$source_tree/$file" > "$target/$file"
+    )
+done
+if (( switch )); then open_tree "$target"; fi

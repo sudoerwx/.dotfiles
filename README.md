@@ -325,3 +325,45 @@ Use `write-tests`, `frontend-qa`, or `aws-development` when relevant.
 Finish with `review-code` and `create-pr`. The latter drafts a description
 and requires explicit authority to publish. Redeploy skills with `./dev-env`
 and restart the CLI to discover new files.
+
+### Trying worktrees with tmux
+
+Deploy with `./dev-env --only tmux,sessionizer` and reload an existing server with
+`tmux source-file ~/.tmux.conf`. From a regular checkout, try the following.
+
+```sh
+wt new feat/pagination
+wt new --env .env --env apps/web/.env.local --deps fix/auth main
+wt list
+wt
+```
+
+- `wt new` creates a new branch at the current commit or the supplied base.
+  Uncommitted edits stay in the source tree. A checkout named `shop` gets a
+  sibling named `shop-feat-pagination`. Pick an explicit base when starting a
+  second independent task from a feature tree. Use `--no-switch` to create only.
+- `wt` or **tmux prefix then Shift+w** opens an fzf picker scoped to the
+  current repository. Select a checkout to create or reuse its tmux session.
+  Start Neovim there and press Esc then h for that tree's AI window. Use
+  prefix then **(** or **)** to cycle sessions. Assign one writer per tree.
+- Each `--env` copies a named ignored file from the current checkout once,
+  with private permissions. Paths are relative to the repository root.
+  Source and destination must both ignore the file. Symlink paths, tracked
+  files, and overwrites are refused. Choose development settings suitable
+  for the branch and adjust ports or databases before starting services.
+- `--deps` runs a lockfile-based installation in the new tree using npm,
+  pnpm, Yarn, or Bun. Caches can reuse downloaded packages. pnpm also reuses
+  its content store. Separate installs keep generated binaries and workspace
+  links local to each branch. Use this option for trusted code because package
+  scripts can run. It runs before environment files are copied.
+- If setup fails after creation, use `wt list` to locate the retained checkout.
+  Finish the failed step there and use `wt` to switch. For cleanup, stop the
+  session, save any local-only files you need, and run
+  `git worktree remove ../shop-feat-pagination` from another checkout.
+  Git can remove ignored files along with the tree. The branch is retained.
+
+This adapts the create/switch workflow from
+[git-worktree.nvim](https://github.com/ThePrimeagen/git-worktree.nvim)
+and the directory picker and per-session commands from
+[tmux-sessionizer](https://github.com/ThePrimeagen/tmux-sessionizer).
+The environment copy and dependency setup are local additions.

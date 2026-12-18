@@ -33,6 +33,7 @@ source_for() {
         kitty) printf '%s' "$ROOT/bin/.config/kitty" ;;
         clangd) printf '%s' "$ROOT/bin/.config/clangd/config.yaml" ;;
         sessionizer) printf '%s' "$ROOT/bin/.config/tmux-sessionizer/tmux-sessionizer.conf" ;;
+        wt) printf '%s' "$ROOT/bin/.local/bin/wt" ;;
         sessionizer-bin) printf '%s' "$ROOT/bin/.local/bin/tmux-sessionizer" ;;
         ai-*:instructions) printf '%s' "$ROOT/ai/AGENTS.md" ;;
         ai-*:skill:*) printf '%s' "$ROOT/ai/skills/${1##*:}" ;;
@@ -60,6 +61,7 @@ destination_for() {
         ai-opencode:config) printf '%s' "$OPENCODE_DIR/opencode.json" ;;
         clangd-mac) printf '%s' "$HOME/Library/Preferences/clangd/config.yaml" ;;
         sessionizer) printf '%s' "$CONFIG_HOME/tmux-sessionizer/tmux-sessionizer.conf" ;;
+        wt) printf '%s' "$LOCAL_BIN/wt" ;;
         sessionizer-bin) printf '%s' "$LOCAL_BIN/tmux-sessionizer" ;;
         *) die "Unknown target: $1" ;;
     esac
@@ -150,7 +152,7 @@ for key in "${requested[@]}"; do
     fi
     if ! contains "$key" "${keys[@]}"; then keys+=("$key"); fi
     if [[ "$key" == sessionizer || "$key" == tmux ]]; then
-        contains sessionizer-bin "${keys[@]}" || keys+=(sessionizer-bin)
+        contains sessionizer-bin "${keys[@]}" || keys+=(sessionizer-bin wt)
     fi
     if [[ "$key" == clangd && "$OS" == macos ]]; then keys+=(clangd-mac); fi
 done
