@@ -49,6 +49,17 @@ local function apply_highlights()
         highlight Pmenu guibg=#2b2b3c
         highlight PmenuSel guifg=#cdd6f4 guibg=#45475a
     ]])
+    local diff_highlights = {
+        DiffAdd = { bg = "#24382b" },
+        DiffDelete = { bg = "#422a30" },
+        DiffChange = { bg = "#393124" },
+        DiffText = { bg = "#624a2b", bold = true },
+        DiffviewRemovedText = { bg = "#703a43", bold = true },
+        DiffviewAddedText = { bg = "#365e42", bold = true },
+    }
+    for group, highlight in pairs(diff_highlights) do
+        vim.api.nvim_set_hl(0, group, highlight)
+    end
     clear_panel_backgrounds()
 end
 

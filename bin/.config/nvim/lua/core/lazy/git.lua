@@ -48,9 +48,17 @@ return {
         "sindrets/diffview.nvim", dependencies = "nvim-lua/plenary.nvim",
         cmd = { "DiffviewOpen", "DiffviewClose", "DiffviewFileHistory" },
         opts = {
+            enhanced_diff_hl = true,
             hooks = {
-                diff_buf_win_enter = function(_, win)
+                diff_buf_win_enter = function(_, win, ctx)
                     vim.wo[win].wrap = true
+                    if ctx.layout_name ~= "diff2_horizontal" and ctx.layout_name ~= "diff2_vertical" then return end
+                    local old_side = ctx.symbol == "a"
+                    local line = old_side and "DiffDelete" or "DiffAdd"
+                    local text = old_side and "DiffviewRemovedText" or "DiffviewAddedText"
+                    vim.wo[win].winhl = vim.wo[win].winhl
+                        :gsub("DiffChange:DiffviewDiffChange", "DiffChange:" .. line)
+                        :gsub("DiffText:DiffviewDiffText", "DiffText:" .. text)
                 end,
             },
         },
