@@ -30,7 +30,8 @@ session_for() {
     while IFS=$'\t' read -r existing existing_path; do
         if [[ "$existing_path" == "$path" ]]; then printf '%s' "$existing"; return; fi
     done < <(tmux list-sessions -F "#{session_name}	#{session_path}" 2>/dev/null || true)
-    base="$(basename "$path" | tr -c '[:alnum:]_-\n' '_' | tr -d '\n')"
+    base="$(printf '%s' "${path##*/}" | tr -c '[:alnum:]_-' '_')"
+    base="${base:-root}"
     suffix="$(printf '%s' "$path" | cksum | awk '{print $1}')"
     name="$base-$suffix"
     printf '%s' "$name"
@@ -78,4 +79,5 @@ name="$(session_for "$path")"
 if ! tmux has-session -t "=$name" 2>/dev/null; then
     tmux new-session -d -s "$name" -c "$path"
 fi
+tmux set-option -t "$name" @dotfiles-project-label "$(basename "$path")"
 switch_to "$name"
