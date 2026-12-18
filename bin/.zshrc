@@ -32,10 +32,8 @@ for forgit_dir in "${XDG_DATA_HOME:-$HOME/.local/share}/forgit" \
     [[ -r "$forgit_dir/forgit.plugin.zsh" ]] || continue
     [[ ! -x "$forgit_dir/bin/git-forgit" ]] || path=("$forgit_dir/bin" $path)
     [[ ! -r "$forgit_dir/completions/_git-forgit" ]] || fpath=("$forgit_dir/completions" $fpath)
-    source "$forgit_dir/forgit.plugin.zsh"
     break
 done
-unset forgit_dir
 
 # ── History and completion ──────────────────────────────────────────────
 HISTFILE="${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history"
@@ -45,6 +43,21 @@ SAVEHIST=50000
 setopt SHARE_HISTORY HIST_IGNORE_DUPS HIST_REDUCE_BLANKS AUTO_CD
 autoload -Uz compinit
 compinit
+
+# Load Git aliases before ForGit so its interactive shortcuts take precedence.
+for omz_dir in "${ZSH:-$HOME/.oh-my-zsh}" "$HOME/.antigen/bundles/robbyrussell/oh-my-zsh"; do
+    [[ -r "$omz_dir/plugins/git/git.plugin.zsh" ]] || continue
+    autoload -Uz add-zsh-hook
+    for omz_lib in async_prompt clipboard git; do
+        [[ ! -r "$omz_dir/lib/$omz_lib.zsh" ]] || source "$omz_dir/lib/$omz_lib.zsh"
+    done
+    source "$omz_dir/plugins/git/git.plugin.zsh"
+    break
+done
+unset omz_dir omz_lib
+[[ ! -r "$forgit_dir/forgit.plugin.zsh" ]] || source "$forgit_dir/forgit.plugin.zsh"
+unset forgit_dir
+
 bindkey -e
 bindkey -s '^f' 'tmux-sessionizer\n'
 bindkey -s '\eh' 'tmux-sessionizer -s 0\n'

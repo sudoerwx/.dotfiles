@@ -11,6 +11,10 @@
     "branch": "main",
     "commit": "655133c3b4c3e5e05ec549b9f8cc2894ac6f51b3"
   },
+  "catppuccin": {
+    "branch": "main",
+    "commit": "edefef779ab08ce1a4a404713e3012b0d202bd35"
+  },
   "cloak.nvim": {
     "branch": "main",
     "commit": "648aca6d33ec011dc3166e7af3b38820d01a71e4"
@@ -42,6 +46,10 @@
   "gitsigns.nvim": {
     "branch": "main",
     "commit": "c0862d382a35b7b45757d8d151a6a634c09bf3ce"
+  },
+  "gruvbox-material": {
+    "branch": "master",
+    "commit": "831b471aa32642bbe0ee746bb972759176ef9383"
   },
   "harpoon": {
     "branch": "harpoon2",
@@ -94,6 +102,14 @@
   "neotest-golang": {
     "branch": "main",
     "commit": "328186b65409afc85412295e7583537d75003ece"
+  },
+  "nord.nvim": {
+    "branch": "master",
+    "commit": "80c1e5321505aeb22b7a9f23eb82f1e193c12470"
+  },
+  "nordic.nvim": {
+    "branch": "main",
+    "commit": "d17a2f73689f47359025804a41b9a9451acf5286"
   },
   "nui.nvim": {
     "branch": "main",
@@ -174,6 +190,10 @@
   "todo-comments.nvim": {
     "branch": "main",
     "commit": "31e3c38ce9b29781e4422fc0322eb0a21f4e8668"
+  },
+  "tokyonight.nvim": {
+    "branch": "main",
+    "commit": "590951094a8f0b422b17c45788500fd719de86aa"
   },
   "vim-abolish": {
     "branch": "master",
