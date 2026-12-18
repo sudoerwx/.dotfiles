@@ -306,3 +306,22 @@ rerun, rollback, secret migration, unmanaged files, package mapping, all
 three Neovim profile configurations, and native config/plugin spec parsing.
 It uses a temporary HOME. `tests/sessionizer.sh` checks project selection with duplicate names and spaces using a fake tmux server. `tests/cached-plugins.lua` optionally checks Oil, Telescope, Conform, Kanagawa and DAP UI configuration against an existing plugin cache. Full new-plugin install and actual DAP/AI
 authentication require network and a real supported system.
+
+### Choosing an AI workflow
+
+Start with `onboard-project` in an unfamiliar repository. It inventories existing
+conventions and proposes a minimal harness, then waits for approval. Use
+`harness-author` for approved maintenance. Both the approval gate and workflow
+sequencing are instructions to the model. OpenCode enforces tool permissions
+for its roles. Tests and CI enforce the checks they actually run.
+
+For a substantial change, Workflow uses Architect as planner, Developer as
+implementer, and a fresh Reviewer to examine the diff independently. QA and
+Docs are optional. In Codex or Copilot, open a separate review session with
+the requirements and comparison base for a similar independent check.
+
+Choose `implement-feature`, `fix-bug`, or `refactor` for the main task.
+Use `write-tests`, `frontend-qa`, or `aws-development` when relevant.
+Finish with `review-code` and `create-pr`. The latter drafts a description
+and requires explicit authority to publish. Redeploy skills with `./dev-env`
+and restart the CLI to discover new files.
