@@ -1,6 +1,13 @@
 local group = vim.api.nvim_create_augroup("Dotfiles", { clear = true })
 local autocmd = vim.api.nvim_create_autocmd
 
+-- Neovim ships the undo tree as an optional runtime package.
+autocmd("CmdUndefined", {
+    group = group,
+    pattern = "Undotree",
+    callback = function() vim.cmd.packadd("nvim.undotree") end,
+})
+
 -- Copy feedback and readable prose without wrapping code globally.
 autocmd("TextYankPost", {
     group = group,
