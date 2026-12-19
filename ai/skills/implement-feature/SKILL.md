@@ -7,4 +7,4 @@ Start with a concrete example of who does what and what they should observe. Ide
 
 Trace one comparable feature from its entry point through state, storage, and tests. Reuse its validation and error handling. For a cross-cutting change, map each criterion to a file and check before editing.
 
-Implement the smallest end-to-end slice. Account for old data, retries, and intermediate UI states where relevant. Exercise the real entry point and run focused tests before broader repository checks. Report each criterion with evidence, remaining gaps, and any rollout steps.
+Apply the smallest end-to-end change. For a collection transformation, trace invalid items, normalization, order and duplicates through each step. Check observable results and the original input. Account for old data, retries, and intermediate UI states where relevant. Exercise the real entry point and run focused tests before broader repository checks. Report each criterion with evidence, remaining gaps, and any rollout steps.

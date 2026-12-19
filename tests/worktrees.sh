@@ -31,9 +31,33 @@ cmp app/.env.local "$target/app/.env.local"
 printf 'changed\n' > "$target/app/.env.local"
 grep -Fxq fixture app/.env.local
 cd "$target"
-wt new --no-switch feat/two
+if wt new --no-switch --port 65536 bad-port 2>/dev/null; then exit 1; fi
+[[ ! -e "$tmp/my project-bad-port" ]]
+wt new --no-switch --task 'Check sorting' --port 32007 feat/two
 [[ -d "$tmp/my project-feat-two" && ! -e "$tmp/my project-feat-two/app/.env.local" ]]
 wt list
+[[ ! -d .ai ]]
+wt init --task 'Keep these notes'
+[[ "$(wt run bash -c 'echo "$PORT"')" == "$(cat .ai/port)" ]]
+first="$(wt run bash -c 'echo "$PGDATABASE $SST_STAGE"')"
+if wt init 2>/dev/null; then exit 1; fi
+grep -Fxq 'Keep these notes' .ai/task.md
+cd "$tmp/my project-feat-two"
+grep -Fxq 'Check sorting' .ai/task.md
+for file in plan progress verification; do [[ -s ".ai/$file.md" ]]; done
+[[ -z "$(git status --porcelain)" ]]
+wt run bash -c '[[ "$PORT" == 32007 && "$PGDATABASE" == wt_* && "$SST_STAGE" == wt-* ]]'
+second="$(wt run bash -c 'echo "$PGDATABASE $SST_STAGE"')"
+[[ "$first" != "$second" ]]
+printf 'invalid\n' > .ai/port
+if wt run true 2>/dev/null; then exit 1; fi
+mv .ai/port .ai/invalid
+printf '32008\n' > .ai/valid
+ln -s valid .ai/port
+if wt run true 2>/dev/null; then exit 1; fi
+cd "$tmp/my project"
+wt new --isolate --no-switch feat/three
+[[ -f "$tmp/my project-feat-three/.ai/task.md" && ! -e .ai ]]
 "$root/dev-env" --yes --rollback >/dev/null
 [[ ! -e "$tmp/.local/bin/wt" ]]
 echo "Worktree creation, isolation and rollback: PASS"

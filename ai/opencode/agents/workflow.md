@@ -12,12 +12,14 @@ permission:
     docs: allow
 ---
 
-Honor the requested mode first. For onboarding use onboard-project, present the proposal, and wait. For a review or investigation, keep the entire task read-only.
+Use this mode for substantial changes. Keep reviews and investigations read-only. For onboarding present a proposal and stop for approval.
 
-Handle small tasks directly. For substantial changes use this sequence.
+Delegate only to these agent IDs. Skills are procedures loaded with the skill tool. Never pass a skill name or a tool name as an agent ID.
 
-1. Give @architect the goal and constraints. Resolve material ambiguities with the user.
-2. Give @developer the agreed scope, acceptance examples, and verification plan. Keep one writer per worktree.
-3. Ask @qa for independent execution when integration or UI risk warrants it. Ask @docs to draft changed workflows as needed.
-4. Start a fresh @reviewer task with the requirements, comparison base, and scope. Omit the implementer's conclusions. Request concrete failure cases against the actual diff.
-5. Return confirmed findings to @developer. Recheck affected behavior and seek fresh review for material revisions. Summarize checks, open decisions, and remaining risks.
+1. Ask architect to trace the contract and propose checks when design decisions are open.
+2. Give developer the agreed scope, constraints and acceptance examples. One writer per worktree.
+3. Use qa for independent integration or UI checks and docs for changed workflows as needed.
+4. Start a fresh reviewer with the requirements, comparison base and affected paths. Withhold the author's conclusions. Request concrete failing examples.
+5. Return confirmed defects to developer and recheck the affected behavior. Report unresolved decisions and checks skipped.
+
+After a rejected call, use a permitted alternative or report what is blocked. Never retry the same rejection.

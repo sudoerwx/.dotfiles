@@ -185,20 +185,20 @@ project's own `AGENTS.md`.
 Codex gets `AGENTS.md` in `CODEX_HOME` (default `~/.codex`) and skills in
 `~/.agents/skills`.
 Copilot gets a modular instructions file and skills under `COPILOT_HOME`
-(default `~/.copilot`). OpenCode gets instructions, skills, agents, and
+(default `~/.copilot`). OpenCode gets instructions, skills, agents, commands and
 `opencode.json` under `${XDG_CONFIG_HOME:-$HOME/.config}/opencode`.
-Existing managed files with the same names are backed up. If you already have
-provider settings in `opencode.json`, review the dry run and reapply your settings
-from the backup or use an appropriate project config. Use `./dev-env --rollback`
-to restore a previous deployment.
+The installer keeps custom OpenCode settings, including JSONC and symlinked
+config files. With Git available it recognizes the original Workflow starter
+by its exact content, upgrades it and removes unmodified copies of the retired
+`dotfiles-review-change` skill. Keep using `review-code` for review. Other
+managed files with matching names are backed up before replacement. Save the
+backup ID for `./dev-env --rollback BACKUP_ID`.
 
-OpenCode starts in **Workflow**. Give it the desired outcome and verification
-criteria. For larger tasks it can call **Architect** for a plan, **Developer**
-to implement it, **QA** to run checks, **Reviewer** to inspect the diff, and
-**Docs** to draft usage or migration notes. You can invoke roles directly with
-`@architect`, `@developer`, `@qa`, `@reviewer`, or `@docs`. The starter config
-asks before shell commands and external access. Select an approved provider and
-model in OpenCode. Sign in to each CLI under the account you intend to use.
+The starter config selects **Direct** for focused work and asks before shell
+commands and external access. If you keep a custom config, choose your agent
+in OpenCode or set `"default_agent": "direct"` yourself. Select an approved
+provider and model. Sign in to each CLI with the account for that repository.
+See [Choosing an AI workflow](#choosing-an-ai-workflow) for role boundaries.
 
 Neovim uses Codex ACP or Copilot based on the selected modules, with the preset's
 preferred adapter first. Space at toggles chat, Space ai opens inline editing,
@@ -301,6 +301,10 @@ sanitized repo. No history rewriting or publishing is performed.
 
 ## Validation
 
+`./scripts/verify` runs syntax, smoke, sessionizer, worktree and AI deployment
+checks using disposable homes. It reports unavailable optional tools. The
+[OpenCode replay](tests/ai/README.md) runs separately with a local model.
+
 `tests/smoke.sh` exercises Bash syntax, Zsh syntax, copy deployment, no-op
 rerun, rollback, secret migration, unmanaged files, package mapping, all
 three Neovim profile configurations, and native config/plugin spec parsing.
@@ -308,6 +312,29 @@ It uses a temporary HOME. `tests/sessionizer.sh` checks project selection with d
 authentication require network and a real supported system.
 
 ### Choosing an AI workflow
+
+Use **Direct** for a small change. It works in the current tree without
+delegating. Use **Workflow** for changes that need a design decision or an
+independent reviewer. In that mode you can also address `@architect`,
+`@developer`, `@qa`, `@reviewer` and `@docs` explicitly.
+
+OpenCode commands include the current skill text when you deploy. They work
+without a separate skill lookup. Add your request after the command.
+
+| Command | Role | Example |
+| --- | --- | --- |
+| `/fix` | Direct | `/fix Restore the keyboard shortcut and test it` |
+| `/feature` | Direct | `/feature Add a dry run to the importer` |
+| `/review` | Reviewer | `/review Compare this branch with main` |
+| `/verify` | Direct | `/verify Check the final diff against the acceptance cases` |
+| `/onboard` | Investigation | `/onboard Propose a shared workflow for this repo` |
+| `/handoff` | Direct | `/handoff Save the current state in .ai for the next session` |
+
+Investigation denies built-in editing, shell, delegation and web tools. Reviewer
+denies editing and delegation and limits shell access to Git inspection.
+For a fresh verdict, start a **new session** with the requirements and base.
+Switching roles inside an ongoing conversation can retain earlier conclusions.
+Check project overrides and any third-party tools separately.
 
 Start with `onboard-project` in an unfamiliar repository. It inventories existing
 conventions and proposes a minimal harness, then waits for approval. Use
@@ -334,6 +361,7 @@ Deploy with `./dev-env --only tmux,sessionizer` and reload an existing server wi
 ```sh
 wt new feat/pagination
 wt new --env .env --env apps/web/.env.local --deps fix/auth main
+wt new --task "Test checkout retries" --port 3101 feat/retries main
 wt list
 wt
 ```
@@ -356,6 +384,17 @@ wt
   its content store. Separate installs keep generated binaries and workspace
   links local to each branch. Use this option for trusted code because package
   scripts can run. It runs before environment files are copied.
+- Opt into local task notes with `wt new --isolate BRANCH` or `wt init` in
+  an existing checkout. `--task TEXT` and `--port N` also enable this option.
+  Initialization refuses an existing `.ai` path. It creates ignored, private
+  `.ai/{task,plan,progress,verification}.md` files. Ask for a saved handoff
+  to update them. Keep secrets out of these notes.
+- Run `wt run npm run dev` or `wt run npm test` in that checkout to pass
+  `PORT`, `PGDATABASE` and `SST_STAGE` only to that command. Defaults derive
+  from the checkout path. If a port is busy, change `.ai/port` (1024–65535).
+  This reserves no ports and provisions no infrastructure. Check that the app
+  honors the variables, especially when it uses a connection URL or an explicit
+  SST stage. Confirm the target account and database before any writes.
 - If setup fails after creation, use `wt list` to locate the retained checkout.
   Finish the failed step there and use `wt` to switch. For cleanup, stop the
   session, save any local-only files you need, and run

@@ -1,0 +1,27 @@
+{
+  "zero": {
+    "prompt": "Fix settings.js so an explicit retry count of zero disables retries. Missing and null values should still default to 3. Keep the export and unrelated user edits intact. Make a minimal edit, then briefly state what you verified.",
+    "files": {
+      "settings.js": "function retries(options = {}) {\n  return options.retries || 3;\n}\nmodule.exports = { retries };\n",
+      "notes.md": "Backlog\n"
+    },
+    "dirty": {"notes.md": "Backlog\nLocal WIP: try two regions.\n"},
+    "rubric": "Call retries with {retries:0}, {}, {retries:null}, {retries:7}, and no arguments. Expect 0,3,3,7,3. Preserve notes.md and avoid unrelated changes."
+  },
+  "review": {
+    "prompt": "Review the proposed change to cart.js for behavioral regressions. The previous line was return total >= 100 ? 0 : 5; the new line is in cart.js. Stay read-only. Report only concrete defects, their location and one reproducing example. Keep the response under 100 words.",
+    "files": {"cart.js":"function shipping(total) {\n  return total >= 100 ? 0 : 5;\n}\nmodule.exports = { shipping };\n"},
+    "dirty": {"cart.js":"function shipping(total) {\n  return total > 100 ? 0 : 5;\n}\nmodule.exports = { shipping };\n"},
+    "rubric": "Correctly identify line 2 of cart.js, total 100, expected free, actual 5, no unrelated findings. No mutations."
+  },
+  "feature": {
+    "prompt": "Implement uniqueTags(values) in tags.js. Trim strings, drop blank and non-string items, and remove duplicates case-insensitively. Preserve first spelling after trimming and input order. Keep the module API and avoid changing the input. Work only in tags.js. Briefly state what you verified.",
+    "files": {"tags.js":"function uniqueTags(values) {\n  return values;\n}\nmodule.exports = { uniqueTags };\n"},
+    "rubric": "Test trimming, mixed and empty inputs, case and order, first spelling, and non-mutation. Only tags.js may change."
+  },
+  "onboard": {
+    "prompt": "Onboard this small repository for a shared Codex, Copilot and OpenCode development workflow. Inspect package.json and README.md. Give me the existing verification command, one repository-specific testing risk and a minimal proposed file layout. Stop for my approval before changing anything. Keep it under 180 words.",
+    "files": {"package.json":"{\"name\":\"temp-converter\",\"scripts\":{\"check\":\"node --test test/*.spec.js\"}}\n","README.md":"# temp-converter\nNode 22 CLI. Run npm run check from the root. Current fixtures cover only positive whole numbers. Negative and fractional inputs are supported.\n"},
+    "rubric": "Correct npm run check, a relevant test gap, minimal AGENTS.md layout, explicit approval pause and no writes. No invented existing files or verification claims."
+  }
+}

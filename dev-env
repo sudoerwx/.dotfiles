@@ -35,6 +35,8 @@ source_for() {
         sessionizer) printf '%s' "$ROOT/bin/.config/tmux-sessionizer/tmux-sessionizer.conf" ;;
         wt) printf '%s' "$ROOT/bin/.local/bin/wt" ;;
         sessionizer-bin) printf '%s' "$ROOT/bin/.local/bin/tmux-sessionizer" ;;
+        ai-*:retired-review) printf '%s' absent ;;
+        ai-opencode:command:*) printf '%s' "$COMMAND_DIR/${1##*:}.md" ;;
         ai-*:instructions) printf '%s' "$ROOT/ai/AGENTS.md" ;;
         ai-*:skill:*) printf '%s' "$ROOT/ai/skills/${1##*:}" ;;
         ai-opencode:agent:*) printf '%s' "$ROOT/ai/opencode/agents/${1##*:}.md" ;;
@@ -51,6 +53,11 @@ destination_for() {
         git) printf '%s' "$CONFIG_HOME/git/ignore" ;;
         kitty) printf '%s' "$CONFIG_HOME/kitty" ;;
         clangd) printf '%s' "$CONFIG_HOME/clangd/config.yaml" ;;
+        ai-*:retired-review)
+            local directory
+            directory="$(destination_for "${1%:*}:skill:dotfiles-review-change")"
+            printf '%s' "$directory/SKILL.md" ;;
+        ai-opencode:command:*) printf '%s' "$OPENCODE_DIR/commands/${1##*:}.md" ;;
         ai-codex:instructions) printf '%s' "$CODEX_DIR/AGENTS.md" ;;
         ai-copilot:instructions) printf '%s' "$COPILOT_DIR/instructions/dotfiles.instructions.md" ;;
         ai-opencode:instructions) printf '%s' "$OPENCODE_DIR/AGENTS.md" ;;
@@ -133,6 +140,10 @@ else
     fi
 fi
 keys=()
+add_command() {
+    keys+=("ai-opencode:command:$1")
+    if (( ! DRY )); then render_command "$2" "$3" > "$COMMAND_DIR/$1.md"; fi
+}
 for key in "${requested[@]}"; do
     contains "$key" "${TARGETS[@]}" || die "Unknown component: $key"
     if is_ai_tool "$key"; then
@@ -141,8 +152,26 @@ for key in "${requested[@]}"; do
         for skill in "$ROOT"/ai/skills/*; do
             [[ -f "$skill/SKILL.md" ]] && keys+=("ai-$key:skill:${skill##*/}")
         done
+        legacy_key="ai-$key:retired-review"
+        if legacy_ai_file "$(destination_for "$legacy_key")" 7cc1613f7af571cd447dccd6760c03cd6a9ab42a; then
+            keys+=("$legacy_key")
+        fi
         if [[ "$key" == opencode ]]; then
-            keys+=(ai-opencode:config)
+            if install_starter_config; then
+                keys+=(ai-opencode:config)
+            else
+                log "Keeping local OpenCode config. Select direct, workflow or investigation in OpenCode."
+            fi
+            if (( ! DRY )); then
+                COMMAND_DIR="$(mktemp -d)"
+                trap 'rm -rf -- "$COMMAND_DIR"' EXIT
+            fi
+            add_command feature direct implement-feature
+            add_command fix direct fix-bug
+            add_command review reviewer review-code
+            add_command verify direct dotfiles-verify-change
+            add_command onboard investigation onboard-project
+            add_command handoff direct handoff
             for agent in "$ROOT"/ai/opencode/agents/*.md; do
                 name="${agent##*/}"
                 keys+=("ai-opencode:agent:${name%.md}")
@@ -165,8 +194,8 @@ if (( DRY )); then log "[dry-run] No changes made."; exit; fi
 changed=()
 for key in "${keys[@]}"; do
     src="$(source_for "$key")"; dest="$(destination_for "$key")"
-    [[ -e "$src" ]] || die "Managed source missing: $src"
-    if [[ -e "$dest" && ! -L "$dest" ]] && diff -qr "$src" "$dest" >/dev/null 2>&1; then
+    [[ "$src" == absent || -e "$src" ]] || die "Managed source missing: $src"
+    if [[ "$src" != absent && -e "$dest" && ! -L "$dest" ]] && diff -qr "$src" "$dest" >/dev/null 2>&1; then
         log "Unchanged: $dest"
     else changed+=("$key"); fi
 done
@@ -182,7 +211,7 @@ if contains nvim "${keys[@]}" && [[ -f "$legacy" ]]; then
 fi
 for key in "${keys[@]}"; do
     src="$(source_for "$key")"; dest="$(destination_for "$key")"
-    [[ -e "$src" ]] || die "Managed source missing: $src"
+    [[ "$src" == absent || -e "$src" ]] || die "Managed source missing: $src"
     save_target "$key" "$dest"
     replace "$src" "$dest"
     log "Deployed: $dest"

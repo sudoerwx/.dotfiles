@@ -6,7 +6,9 @@ usage() {
     cat <<'HELP'
 wt                                 Pick a worktree in fzf
 wt list                            Show Git's worktree list
-wt new [--env FILE]... [--deps] [--no-switch] BRANCH [BASE]
+wt init [--task TEXT] [--port N]   Initialize local notes in an existing checkout
+wt run COMMAND [ARG...]            Set PORT, PGDATABASE and SST_STAGE for one command
+wt new [--env FILE]... [--deps] [--no-switch] [--isolate] [--task TEXT] [--port N] BRANCH [BASE]
                                    Create a sibling checkout from BASE (default HEAD)
 HELP
 }
@@ -78,19 +80,68 @@ install_deps() (
     esac
 )
 
+# Only read a numeric port from the checkout. Never source project shell code.
+check_port() {
+    [[ "$1" =~ ^[1-9][0-9]{3,4}$ ]] && (( $1 >= 1024 && $1 <= 65535 )) ||
+        fail "Expected a port from 1024 to 65535"
+}
+
+tree_id() {
+    git -C "$1" rev-parse --show-toplevel | cksum | awk '{print $1}'
+}
+
+init_workspace() (
+    local root="$1" id port
+    id="$(tree_id "$root")"
+    port="${selected_port:-$((20000 + id % 20000))}"
+    cd "$root"
+    umask 077
+    mkdir .ai || fail "Choose a checkout without an existing .ai directory."
+    printf '*\n' > .ai/.gitignore
+    printf '%s\n' "$port" > .ai/port
+    printf '# Task\n\n%s\n' "$task_text" > .ai/task.md
+    printf '# Plan\n' > .ai/plan.md
+    printf '# Progress\n' > .ai/progress.md
+    printf '# Verification\n' > .ai/verification.md
+    printf 'wt run uses PORT=%s PGDATABASE=wt_%s SST_STAGE=wt-%s\n' "$port" "$id" "$id"
+)
+
+run_in_tree() {
+    [[ $# -gt 0 ]] || fail "Expected a command"
+    local root id port
+    root="$(git rev-parse --show-toplevel)"
+    [[ -f "$root/.ai/port" && ! -L "$root/.ai" && ! -L "$root/.ai/port" ]] || fail "Run wt init first"
+    port="$(cat "$root/.ai/port")"
+    check_port "$port"
+    id="$(tree_id "$root")"
+    export PORT="$port" PGDATABASE="wt_$id" SST_STAGE="wt-$id"
+    exec "$@"
+}
+
+action="${1:-}"
 case "${1:-}" in
     -h|--help) usage; exit ;;
     list) exec git worktree list ;;
     '') pick_tree ;;
-    new) shift ;;
+    run) shift; run_in_tree "$@" ;;
+    new|init) shift ;;
     *) usage >&2; exit 2 ;;
 esac
 
 env_files=()
 deps=0
 switch=1
+isolate=0
+task_text=""
+selected_port=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
+        --isolate) isolate=1 ;;
+        --task) [[ $# -ge 2 ]] || fail "Missing task description"
+            task_text="$2"; isolate=1; shift ;;
+        --port) [[ $# -ge 2 ]] || fail "Missing port"
+            check_port "$2"
+            selected_port="$2"; isolate=1; shift ;;
         --env) [[ $# -ge 2 ]] || fail "Missing environment filename"
             env_files+=("$2")
             shift ;;
@@ -101,6 +152,12 @@ while [[ $# -gt 0 ]]; do
     esac
     shift
 done
+if [[ "$action" == init ]]; then
+    [[ $# == 0 && ${#env_files[@]} == 0 && $deps == 0 && $switch == 1 ]] || fail "Expected wt init [--task TEXT] [--port N]"
+    root="$(git rev-parse --show-toplevel)"
+    init_workspace "$root"
+    exit
+fi
 [[ $# -ge 1 && $# -le 2 ]] || fail "Expected BRANCH [BASE]"
 branch="$1"
 git check-ref-format --branch "$branch" >/dev/null
@@ -133,4 +190,5 @@ for file in "${env_files[@]}"; do
         cat "$source_tree/$file" > "$target/$file"
     )
 done
+if (( isolate )); then init_workspace "$target"; fi
 if (( switch )); then open_tree "$target"; fi

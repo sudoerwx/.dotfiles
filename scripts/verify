@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Run from any directory. The tests deploy only into disposable homes.
+set -eo pipefail
+cd "$(dirname "$0")/.."
+for file in run dev-env lib/*.sh bin/.local/bin/* scripts/verify tests/*.sh; do
+    bash -n "$file"
+done
+for suite in smoke sessionizer worktrees harness; do
+    printf '\nRunning tests/%s.sh\n' "$suite"
+    bash "tests/$suite.sh"
+done
+for optional in zsh nvim npm; do
+    if ! command -v "$optional" >/dev/null; then
+        printf 'Skipped optional checks for %s (unavailable)\n' "$optional"
+    fi
+done
+printf '\nAll available checks passed.\n'
