@@ -23,6 +23,41 @@ local ai = require("core.lazy.ai")
 assert(ai[1].enabled == (profile.name == "work"))
 assert(ai[2].enabled == (profile.name ~= "minimal"))
 assert(ai[4].enabled == (profile.name == "personal"))
+if ai[4].enabled then
+    -- Exercise the public 99 API without loading plugins or sending prompts.
+    local opts
+    local plugin = {
+        Providers = { OpenCodeProvider = {} },
+        setup = function(value) opts = value end,
+        visual = function() end, search = function() end, stop_all_requests = function() end,
+        info = function() end, view_logs = function() end,
+    }
+    package.loaded["99"] = plugin
+    ai[4].config()
+    assert(opts.provider == plugin.Providers.OpenCodeProvider and opts.in_flight_options.enable)
+    assert(opts.completion.source == "native" and opts.md_files[1] == "AGENTS.md")
+    assert(opts.completion.custom_rules[1] == vim.env.XDG_CONFIG_HOME .. "/opencode/skills")
+    local function action(mode, key)
+        return assert(vim.fn.maparg("<leader>9" .. key, mode, false, true).callback, key)
+    end
+    for _, key in ipairs({ "v", "vv", "vp" }) do assert(action("x", key) == plugin.visual) end
+    assert(action("n", "i") == plugin.info and action("n", "l") == plugin.view_logs)
+    local buf = vim.api.nvim_create_buf(false, true)
+    vim.api.nvim_buf_call(buf, function()
+        vim.bo.filetype = "99prompt"
+        assert(vim.b.completion == false)
+        package.loaded["99.logger.logger"] = { logs = function() return { { "new" }, { "old" } } end }
+        package.loaded["99.window"] = { display_full_screen_message = function(lines)
+            vim.api.nvim_buf_set_lines(0, 0, -1, false, lines)
+        end }
+        vim.api.nvim_set_current_line("new")
+        action("n", "p")()
+        assert(vim.api.nvim_get_current_line() == "old")
+        action("n", "n")()
+        assert(vim.api.nvim_get_current_line() == "new")
+    end)
+    assert(vim.b.completion ~= false)
+end
 if ai[2].enabled then
     local opts = ai[2].opts()
     assert(opts.interactions.chat.adapter == profile.ai)

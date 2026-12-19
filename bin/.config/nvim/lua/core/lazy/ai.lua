@@ -80,15 +80,53 @@ return {
         enabled = profile.has("opencode"),
         config = function()
             local ai = require("99")
+            local config = vim.env.XDG_CONFIG_HOME or vim.fn.expand("~/.config")
+            -- Let 99 handle #skills and @files without requiring blink.compat.
+            vim.api.nvim_create_autocmd("FileType", {
+                pattern = "99prompt",
+                callback = function(event) vim.b[event.buf].completion = false end,
+            })
             ai.setup({
                 provider = ai.Providers.OpenCodeProvider,
-                completion = { source = "blink" },
+                completion = {
+                    source = "native",
+                    custom_rules = { vim.fs.joinpath(config, "opencode", "skills") },
+                },
                 md_files = { "AGENTS.md" },
+                in_flight_options = { enable = true },
             })
-            vim.keymap.set("x", "<leader>9v", ai.visual, { desc = "99: implement selection" })
-            vim.keymap.set("n", "<leader>9s", ai.search, { desc = "99: background search" })
-            vim.keymap.set("n", "<leader>9x", ai.stop_all_requests, { desc = "99: stop requests" })
-            vim.keymap.set("n", "<leader>9m", function() require("99.extensions.telescope").select_model() end, { desc = "99: select model" })
+
+            local function map(mode, key, action, desc)
+                vim.keymap.set(mode, "<leader>9" .. key, action, { desc = "99: " .. desc })
+            end
+            map("x", "v", ai.visual, "edit selection")
+            map("x", "vv", ai.visual, "edit selection")
+            map("x", "vp", ai.visual_prompt or ai.visual, "prompt for selection")
+            map("n", "s", ai.search, "background search")
+            map("n", "x", ai.stop_all_requests, "stop requests")
+            map("n", "m", function() require("99.extensions.telescope").select_model() end, "select model")
+            map("n", "i", ai.info, "inspect requests and skills")
+            map("n", "l", ai.view_logs, "choose request log")
+
+            -- Public 99 currently has a log picker but no next/previous actions.
+            -- Its in-memory cache is newest first. Match the open log by its first entry.
+            local function cycle_log(step)
+                local ok, logger = pcall(require, "99.logger.logger")
+                if not ok or not logger.logs then return ai.view_logs() end
+                local logs = logger.logs()
+                if #logs == 0 then return vim.notify("99: no cached request logs") end
+                local first = vim.api.nvim_buf_get_lines(0, 0, 1, false)[1]
+                local index = 1
+                for i, lines in ipairs(logs) do
+                    if lines[1] == first then
+                        index = (i - 1 + step) % #logs + 1
+                        break
+                    end
+                end
+                require("99.window").display_full_screen_message(logs[index])
+            end
+            map("n", "n", ai.next_request_logs or function() cycle_log(-1) end, "next request log")
+            map("n", "p", ai.prev_request_logs or function() cycle_log(1) end, "previous request log")
         end,
     },
 }

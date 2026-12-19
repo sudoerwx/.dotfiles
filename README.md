@@ -205,9 +205,33 @@ preferred adapter first. Space at toggles chat, Space ai opens inline editing,
 Space an opens actions, and Space aa adds a visual selection. With Codex selected
 as the editor adapter, Space ac opens the CLI and Space aC sends a CLI task.
 With Copilot as the adapter, use `:Copilot auth` and Blink's completion picker.
-The experimental 99 integration is available whenever OpenCode is selected.
-Space 9v applies to a selection, 9s searches, 9m selects the model, and 9x stops
-requests. Credentials and provider accounts are configured through each tool.
+Credentials and provider accounts are configured through each tool.
+
+### 99 in Neovim
+
+Selecting OpenCode enables [99](https://github.com/ThePrimeagen/99).
+Deploy both sides with `./dev-env --only nvim,opencode` and restart Neovim.
+The current 99 OpenCode provider explicitly requests the Build agent.
+Use the terminal for Direct, Workflow and the harness slash commands.
+
+| Shortcut | Action |
+| --- | --- |
+| Space 9s | Search the project and open results in quickfix |
+| Space 9vv or Space 9v | Edit the visual selection |
+| Space 9vp | Prompt for an edit to the visual selection |
+| Space 9i | Inspect the request count and available skills |
+| Space 9l | Pick a request and press Enter to inspect its log |
+| Space 9n / Space 9p | Cycle to a newer / older cached log |
+| Space 9m / Space 9x | Select a model / stop running requests |
+
+The public plugin opens a prompt for both visual actions. The shorter Space 9v
+waits for a possible second key. In a prompt, type `#` to complete a shared
+skill or `@` to reference a project file. For example, try
+`#fix-bug Trace the retry logic in @src/settings.ts`. Use `:w` to submit
+or `q` in normal mode to cancel. The prompt uses 99's native completion with
+the skills deployed under `${XDG_CONFIG_HOME:-$HOME/.config}/opencode/skills`.
+Blink remains active in ordinary editing buffers. Logs can contain prompt
+text and file contents, so review them before sharing.
 
 ### Debugging and testing
 
