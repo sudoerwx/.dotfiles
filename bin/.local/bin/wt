@@ -86,8 +86,11 @@ check_port() {
         fail "Expected a port from 1024 to 65535"
 }
 
+# Git supplies the canonical checkout path to both initialization and startup.
 tree_id() {
-    git -C "$1" rev-parse --show-toplevel | cksum | awk '{print $1}'
+    local sum
+    sum="$(cksum <<< "$1")"
+    printf '%s' "${sum%% *}"
 }
 
 init_workspace() (
@@ -111,7 +114,7 @@ run_in_tree() {
     local root id port
     root="$(git rev-parse --show-toplevel)"
     [[ -f "$root/.ai/port" && ! -L "$root/.ai" && ! -L "$root/.ai/port" ]] || fail "Run wt init first"
-    port="$(cat "$root/.ai/port")"
+    port="$(< "$root/.ai/port")"
     check_port "$port"
     id="$(tree_id "$root")"
     export PORT="$port" PGDATABASE="wt_$id" SST_STAGE="wt-$id"

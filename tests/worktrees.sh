@@ -40,6 +40,11 @@ wt list
 wt init --task 'Keep these notes'
 [[ "$(wt run bash -c 'echo "$PORT"')" == "$(cat .ai/port)" ]]
 first="$(wt run bash -c 'echo "$PGDATABASE $SST_STAGE"')"
+# Keep the original path checksum for existing databases and stages.
+id="$(git rev-parse --show-toplevel | cksum | awk '{print $1}')"
+[[ "$first" == "wt_$id wt-$id" ]]
+mkdir 'nested path'
+[[ "$(cd 'nested path' && wt run bash -c 'echo "$PORT $PGDATABASE $SST_STAGE"')" == "$((20000 + id % 20000)) $first" ]]
 if wt init 2>/dev/null; then exit 1; fi
 grep -Fxq 'Keep these notes' .ai/task.md
 cd "$tmp/my project-feat-two"
