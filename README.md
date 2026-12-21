@@ -183,6 +183,13 @@ fresh Zsh shell and Neovim instance. For a private override, set
 `${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/sessionizer.local`.
 Slot indices and existing window names are unchanged.
 
+OpenCode clipboard copying (including WSL) uses terminal passthrough. The shared
+tmux config enables `allow-passthrough on` for visible panes, not `all` (which
+also permits hidden panes). This allows other terminal escape sequences as well
+as clipboard writes. To disable it on a particular machine, add
+`set -g allow-passthrough off` to
+`${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/local.tmux.conf` and reload tmux.
+
 ### AI instructions, skills, and OpenCode agents
 
 Edit the shared instructions in `ai/AGENTS.md` and the skills in `ai/skills/`.
