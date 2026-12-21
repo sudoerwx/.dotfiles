@@ -37,10 +37,13 @@ do
     vim.api.nvim_feedkeys(vim.g.mapleader .. "h", "mx", false)
     assert(vim.api.nvim_get_current_win() == left, "Space+h must focus the left split")
     vim.cmd("only")
-    vim.fn.maparg("<leader>m", "n", false, true).callback()
-    assert(selected == 1)
-    vim.fn.maparg("<leader>M", "n", false, true).callback()
-    assert(replaced == 1)
+    for slot, key in ipairs({ "h", "t", "n", "s" }) do
+        vim.fn.maparg("<M-" .. key .. ">", "n", false, true).callback()
+        assert(selected == slot)
+        vim.fn.maparg("<leader><M-" .. key .. ">", "n", false, true).callback()
+        assert(replaced == slot)
+    end
+    assert(vim.fn.maparg("<leader>m", "n") == "" and vim.fn.maparg("<leader>M", "n") == "")
     package.loaded.harpoon = nil
 end
 local blink = require("core.lazy.blink").opts()

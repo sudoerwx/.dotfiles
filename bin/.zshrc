@@ -69,10 +69,11 @@ setopt SHARE_HISTORY HIST_IGNORE_DUPS HIST_REDUCE_BLANKS AUTO_CD
 unset forgit_dir
 
 bindkey -s '^f' 'tmux-sessionizer\n'
-bindkey -s '\eh' 'tmux-sessionizer -s 0\n'
-bindkey -s '\et' 'tmux-sessionizer -s 1\n'
-bindkey -s '\en' 'tmux-sessionizer -s 2\n'
-bindkey -s '\es' 'tmux-sessionizer -s 3\n'
+# Dvorak top row: G C R L for app windows; H T N S are Harpoon slots.
+bindkey -s '\eg' 'tmux-sessionizer -s 0\n'
+bindkey -s '\ec' 'tmux-sessionizer -s 1\n'
+bindkey -s '\er' 'tmux-sessionizer -s 2\n'
+bindkey -s '\el' 'tmux-sessionizer -s 3\n'
 
 # ── Prompt and shell plugins ────────────────────────────────────────────
 autoload -Uz colors; colors
