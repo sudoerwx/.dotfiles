@@ -96,7 +96,8 @@ fresh installs.
 | Space fo / fb | Telescope buffers / buffer search |
 | Space fk | Search active keymaps in Telescope |
 | Space fs / fS | LSP document / workspace symbols |
-| Space h or Alt-h outside tmux | Harpoon slot 1 (Space H replaces it) |
+| Space h / j / k / l | Focus split left / down / up / right |
+| Space m or Alt-h outside tmux | Harpoon slot 1 (Space M replaces it) |
 | Alt-t/n/s | Harpoon slots 2–4 |
 | Space u | Native undo tree |
 | Space q | Diagnostics location list |

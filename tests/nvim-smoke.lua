@@ -15,6 +15,34 @@ for _, filename in ipairs(vim.fn.glob(root .. "/lua/core/lazy/*.lua", false, tru
     local spec = assert(loadfile(filename))()
     assert(type(spec) == "table", filename)
 end
+-- Harpoon loads after core.keymaps: ensure plugin setup cannot steal split navigation.
+do
+    local selected, replaced
+    local list = {
+        select = function(_, slot) selected = slot end,
+        replace_at = function(_, slot) replaced = slot end,
+    }
+    package.loaded.harpoon = {
+        setup = function() end,
+        list = function() return list end,
+    }
+    require("core.lazy.harpoon")[1].config()
+    for _, direction in ipairs({ "h", "j", "k", "l" }) do
+        assert(vim.fn.maparg("<leader>" .. direction, "n"):lower() == "<cmd>wincmd " .. direction .. "<cr>",
+            "Harpoon must preserve split navigation: " .. direction)
+    end
+    local left = vim.api.nvim_get_current_win()
+    vim.cmd("rightbelow vsplit")
+    assert(vim.api.nvim_get_current_win() ~= left)
+    vim.api.nvim_feedkeys(vim.g.mapleader .. "h", "mx", false)
+    assert(vim.api.nvim_get_current_win() == left, "Space+h must focus the left split")
+    vim.cmd("only")
+    vim.fn.maparg("<leader>m", "n", false, true).callback()
+    assert(selected == 1)
+    vim.fn.maparg("<leader>M", "n", false, true).callback()
+    assert(replaced == 1)
+    package.loaded.harpoon = nil
+end
 local blink = require("core.lazy.blink").opts()
 local copilot = vim.tbl_contains(blink.sources.default, "copilot")
 assert(copilot == (profile.name == "work"))
