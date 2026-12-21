@@ -83,6 +83,8 @@ for PM in apt brew dnf pacman; do
 done
 printf 'Shell, deployment, profiles, rollback, package manifests: PASS\n'
 
+# Keep clipboard passthrough available without allowing hidden panes.
+grep -Fxq 'set -g allow-passthrough on' bin/.tmux.conf
 # App shortcuts are on the Dvorak top row; only Alt+g is global in tmux.
 grep -Fxq 'unbind -q -n M-h' bin/.tmux.conf
 grep -Eq '^bind -n M-g .*tmux-sessionizer.* -s 0 ' bin/.tmux.conf
@@ -113,6 +115,7 @@ if command -v tmux >/dev/null; then
         tmux -S "$socket" -f /dev/null new-session -d -s shortcuts
         tmux -S "$socket" bind-key -n M-h display-message legacy
         tmux -S "$socket" source-file "$ROOT/bin/.tmux.conf"
+        [[ "$(tmux -S "$socket" show-options -g -w -v allow-passthrough)" == on ]]
         bindings="$(tmux -S "$socket" list-keys -T root)"
         grep -Eq 'M-g[[:space:]]+run-shell.*tmux-sessionizer.*-s 0 ' <<< "$bindings"
         if grep -Eq '[[:space:]]M-[htnscrl][[:space:]]' <<< "$bindings"; then
