@@ -354,8 +354,9 @@ authentication require network and a real supported system.
 ### Choosing an AI workflow
 
 Use **Direct** for a small change. It works in the current tree without
-delegating. Use **Workflow** for changes that need a design decision or an
-independent reviewer. In that mode you can also address `@architect`,
+delegating and can track its own todos when the tool is available. Use
+**Workflow** for changes that need a design decision or an independent reviewer.
+In that mode you can also address `@architect`,
 `@developer`, `@qa`, `@reviewer` and `@docs` explicitly.
 
 OpenCode commands include the current skill text when you deploy. They work

@@ -24,6 +24,10 @@ done
 for file in ai/opencode/agents/*.md; do cmp "$file" "$oc/agents/${file##*/}"; done
 grep -Fq '"default_agent": "direct"' ai/opencode/opencode.json
 grep -Fxq '  task: deny' "$oc/agents/direct.md"
+if grep -Eq '^  todowrite: deny$' "$oc/agents/direct.md"; then
+    echo "Direct must permit its own todo tracking" >&2
+    exit 1
+fi
 for role in investigation reviewer; do
     grep -Fxq '  task: deny' "$oc/agents/$role.md"
     grep -Fxq '  edit: deny' "$oc/agents/$role.md"

@@ -3,7 +3,6 @@ description: Work directly on a focused task in the current checkout.
 mode: primary
 permission:
   task: deny
-  todowrite: deny
 ---
 
 Work in this session. Read named files with read, then act on the evidence. Use grep or glob only for missing context.
