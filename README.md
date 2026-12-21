@@ -96,8 +96,10 @@ fresh installs.
 | Space fo / fb | Telescope buffers / buffer search |
 | Space fk | Search active keymaps in Telescope |
 | Space fs / fS | LSP document / workspace symbols |
-| Space h or Alt-h outside tmux | Harpoon slot 1 (Space H replaces it) |
-| Alt-t/n/s | Harpoon slots 2–4 |
+| Space h / j / k / l | Focus split left / down / up / right |
+| Alt+h/t/n/s | Harpoon slots 1–4 (Dvorak home row) |
+| Space then Alt+h/t/n/s | Replace Harpoon slots 1–4 |
+| Alt+c | Harpoon menu (inside Neovim) |
 | Space u | Native undo tree |
 | Space q | Diagnostics location list |
 | [d / ]d | Previous / next diagnostic |
@@ -146,7 +148,7 @@ With the `review` component and an authenticated approved GitHub CLI:
 
 ### AI tools and presets
 
-| Preset | Installs by default | tmux Alt+h |
+| Preset | Installs by default | tmux Alt+g |
 | --- | --- | --- |
 | Personal | Codex and OpenCode | Codex |
 | Work | GitHub Copilot CLI | Copilot |
@@ -167,12 +169,19 @@ shortcut without installing anything. The tool must be among the saved selection
 The installer preserves a valid choice when rerunning the same preset and chooses
 the preset's preferred available tool on a profile switch.
 
-Inside tmux, Alt+h (or Esc then h within 350 ms) opens or returns to the
-selected tool's window at the session's project directory. Reload an existing
-server with `tmux source-file ~/.tmux.conf` after deploying the binding. Alt+t,
-Alt+n, and Alt+s remain shell shortcuts for sessionizer slots 1–3. For a private
-override, set `TS_SESSION_COMMANDS[1]='your-command'` in
+The sessionizer app shortcuts use the adjacent Dvorak top-row keys G C R L.
+Inside tmux, Alt+g (or Esc then g within 350 ms) opens or returns to the selected
+AI tool's window at the session's project directory. Alt+c, Alt+r, and Alt+l
+are Zsh prompt shortcuts for sessionizer slots 1–3; they are not global tmux
+bindings, so Alt+c can still open Harpoon's menu inside Neovim. Harpoon uses
+the home-row H T N S keys in Neovim.
+
+Deploy the new shortcuts with `./dev-env --only nvim,tmux,zsh,sessionizer`,
+reload an existing tmux server with `tmux source-file ~/.tmux.conf`, and start a
+fresh Zsh shell and Neovim instance. For a private override, set
+`TS_SESSION_COMMANDS[1]='your-command'` in
 `${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/sessionizer.local`.
+Slot indices and existing window names are unchanged.
 
 ### AI instructions, skills, and OpenCode agents
 
@@ -396,7 +405,7 @@ wt
   second independent task from a feature tree. Use `--no-switch` to create only.
 - `wt` or **tmux prefix then Shift+w** opens an fzf picker scoped to the
   current repository. Select a checkout to create or reuse its tmux session.
-  Start Neovim there and press Esc then h for that tree's AI window. Use
+  Start Neovim there and press Esc then g for that tree's AI window. Use
   prefix then **(** or **)** to cycle sessions. Assign one writer per tree.
 - Each `--env` copies a named ignored file from the current checkout once,
   with private permissions. Paths are relative to the repository root.

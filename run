@@ -58,7 +58,7 @@ if [[ -n "$AI_DEFAULT" && -z "$ONLY" && $PROFILE_EXPLICIT == 0 && $UPDATE == 0 ]
         is_ai_tool "$AI_DEFAULT" || die "Unknown AI tool: $AI_DEFAULT"
         contains "$AI_DEFAULT" "${saved_modules[@]}" || die "Select $AI_DEFAULT first with ./run --only $AI_DEFAULT."
     fi
-    log "tmux Alt+h: $AI_DEFAULT"
+    log "tmux Alt+g: $AI_DEFAULT"
     if (( ! DRY )); then
         mkdir -p "$CONFIG_HOME/dotfiles"
         printf '%s\n' "$AI_DEFAULT" > "$CONFIG_HOME/dotfiles/ai-default"
@@ -138,7 +138,7 @@ fi
 log "Platform: $OS / $ARCH ($PM)"
 log "Profile: $PROFILE"
 log "Modules: ${SELECTED[*]}"
-log "tmux Alt+h: $AI_DEFAULT"
+log "tmux Alt+g: $AI_DEFAULT"
 if (( UPDATE )); then log "Refresh selected dotfiles-managed tools."; fi
 log "Package plan:"; packages_for | sed 's/^/  /'
 confirm "Proceed with this plan?" || exit 0

@@ -9,7 +9,7 @@ for suite in smoke sessionizer worktrees harness; do
     printf '\nRunning tests/%s.sh\n' "$suite"
     bash "tests/$suite.sh"
 done
-for optional in zsh nvim npm; do
+for optional in zsh tmux nvim npm; do
     if ! command -v "$optional" >/dev/null; then
         printf 'Skipped optional checks for %s (unavailable)\n' "$optional"
     fi

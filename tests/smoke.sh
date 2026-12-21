@@ -20,12 +20,12 @@ if ./run --only nonexistent --dry-run >/dev/null 2>&1; then echo "Invalid module
 personal="$(./run --profile personal --dry-run)"
 work="$(./run --profile work --dry-run)"
 grep -Eq '^Modules: .*codex opencode' <<< "$personal"
-grep -Fxq 'tmux Alt+h: codex' <<< "$personal"
+grep -Fxq 'tmux Alt+g: codex' <<< "$personal"
 grep -Eq '^Modules: .*copilot$' <<< "$work"
-grep -Fxq 'tmux Alt+h: copilot' <<< "$work"
+grep -Fxq 'tmux Alt+g: copilot' <<< "$work"
 for profile in minimal personal work; do
     plan="$(./run --profile "$profile" --only codex,copilot,opencode --ai-default opencode --update --dry-run)"
-    grep -Fxq 'tmux Alt+h: opencode' <<< "$plan"
+    grep -Fxq 'tmux Alt+g: opencode' <<< "$plan"
     grep -Eq '^Modules: .*copilot codex opencode' <<< "$plan"
 done
 if ./run --profile work --only opencode --ai-default codex --dry-run >/dev/null 2>&1; then
@@ -82,6 +82,46 @@ for PM in apt brew dnf pacman; do
     packages_for | grep -Fx cmake >/dev/null
 done
 printf 'Shell, deployment, profiles, rollback, package manifests: PASS\n'
+
+# App shortcuts are on the Dvorak top row; only Alt+g is global in tmux.
+grep -Fxq 'unbind -q -n M-h' bin/.tmux.conf
+grep -Eq '^bind -n M-g .*tmux-sessionizer.* -s 0 ' bin/.tmux.conf
+if grep -Eq '^bind(-key)? -n M-[htnscrl] ' bin/.tmux.conf; then
+    echo "A global tmux binding would intercept a Neovim shortcut" >&2
+    exit 1
+fi
+if command -v zsh >/dev/null; then
+    zsh -f -c '
+        bindkey -e
+        source <(grep "^bindkey -s " "$1")
+        slot=0
+        for key in g c r l; do
+            [[ "$(bindkey "\e$key")" == *"tmux-sessionizer -s $slot^J"* ]] || exit 1
+            (( ++slot ))
+        done
+        for key in h t n s; do
+            [[ "$(bindkey "\e$key")" != *tmux-sessionizer* ]] || exit 1
+        done
+    ' zsh "$ROOT/bin/.zshrc"
+    printf 'Zsh app shortcut row: PASS\n'
+fi
+if command -v tmux >/dev/null; then
+    (
+        unset TMUX
+        socket="$TEST_HOME/tmux-shortcuts.sock"
+        trap 'tmux -S "$socket" kill-server >/dev/null 2>&1 || true' EXIT
+        tmux -S "$socket" -f /dev/null new-session -d -s shortcuts
+        tmux -S "$socket" bind-key -n M-h display-message legacy
+        tmux -S "$socket" source-file "$ROOT/bin/.tmux.conf"
+        bindings="$(tmux -S "$socket" list-keys -T root)"
+        grep -Eq 'M-g[[:space:]]+run-shell.*tmux-sessionizer.*-s 0 ' <<< "$bindings"
+        if grep -Eq '[[:space:]]M-[htnscrl][[:space:]]' <<< "$bindings"; then
+            echo "tmux reload left a conflicting global binding" >&2
+            exit 1
+        fi
+    )
+    printf 'tmux shortcut reload: PASS\n'
+fi
 
 # Native Neovim configuration + profile and Lua spec evaluation. No plugin
 # installs, LSP processes, AI authentication or actual user data.
